@@ -1,0 +1,14 @@
+[user]
+	useConfigOnly = true
+[init]
+	defaultBranch = main
+[core]
+	editor = nvim
+
+; machine-specific: folder→identity rules, credential helper (untracked)
+[include]
+	path = ~/.config/git/local.gitconfig
+
+; universal: this repo is always personal. Last, so it wins.
+[includeIf "gitdir:~/dotfiles/"]
+	path = ~/.config/git/personal.gitconfig

@@ -1,0 +1,35 @@
+format = """
+[](#9A348E)$directory[](fg:#9A348E bg:#DA627D)$git_branch$git_status[](fg:#DA627D bg:#86BBD8)$nodejs$rust[](fg:#86BBD8 bg:#33658A)$time[ ](fg:#33658A)
+$character
+"""
+
+[directory]
+style = "bg:#9A348E fg:#ffffff"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = ""
+style = "bg:#DA627D fg:#ffffff"
+format = "[ $symbol $branch ]($style)"
+only_attached = true
+
+[git_status]
+style = "bg:#DA627D fg:#ffffff"
+format = '[$all_status$ahead_behind ]($style)'
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bg:#33658A fg:#ffffff"
+format = '[ ♥ $time ]($style)'
+
+[cmd_duration]
+min_time = 1000
+format = "took [$duration]($style)"
+style = "bold yellow"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"

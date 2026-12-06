@@ -1,0 +1,5 @@
+**/local.zsh
+**/.config/git/*.gitconfig
+**/lazy-lock.json
+.zcompdump*
+*.zwc
