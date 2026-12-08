@@ -117,6 +117,9 @@ function M.catppuccin_opts()
   return {
     flavour = "mocha",
     term_colors = false, -- set from the palette in M.set_terminal_colours()
+    -- Only comments are italic (theme/SPEC.md). catppuccin italicises conditionals by default,
+    -- and merges its own styles into pinned groups that do not set one.
+    styles = { comments = { "italic" }, conditionals = {} },
     color_overrides = { mocha = vim.deepcopy(palette().catppuccin) },
     custom_highlights = M.highlights(),
   }

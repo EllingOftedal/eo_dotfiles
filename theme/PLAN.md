@@ -762,7 +762,7 @@ Scope: M3. Verdict: Approve. No Medium or High findings. The "From the Architect
 
 | ID | Severity | Status | Assumptions checked | Response |
 |---|---|---|---|---|
-| R6-L1 | Low | Needs the Architect's decision | `bat/.config/bat/config` holds only `--theme`; bat's italics default not re-checked | Add `--italic-text=always` to the bat config so comments are italic as `SPEC.md` says? Not applied: the reviewer made it conditional on the Architect agreeing |
+| R6-L1 | Low | Fixed (`bat/.config/bat/config`), agreed by the Architect on 2026-12-09 | `bat/.config/bat/config` holds only `--theme`; bat's italics default not re-checked | Add `--italic-text=always` to the bat config so comments are italic as `SPEC.md` says? Not applied: the reviewer made it conditional on the Architect agreeing |
 
 ### M4 notes (implementer)
 
@@ -771,4 +771,6 @@ Scope: M3. Verdict: Approve. No Medium or High findings. The "From the Architect
 - More groups are pinned than section 4 listed: operators, parameters and modules (`fg_dim`), variables, members and properties (`fg`), `MatchParen` and `Substitute` (`route`), `Title` (`accent_primary`). Without them catppuccin would colour members like keywords and operators like types.
 - Terminal buffers get the 16 derived colours through `vim.g.terminal_color_*`; catppuccin's own `term_colors` is off.
 - The generated Lua has no column alignment, so a StyLua format-on-save would not change it and make the stale-output check fail.
+- Follow-up from the Architect's pasted plugin sources (2026-12-09). Confirmed: catppuccin types `custom_highlights` as a function or a table (`types.lua:44`) and has `term_colors`; lualine re-runs its setup on `ColorScheme` (`lualine.lua:279`), which is what `:ThemeReload` relies on; LazyVim's catppuccin spec is a plain `opts` table, so the deep merge in `colorscheme.lua` keeps its integrations. Found: catppuccin's default `styles.conditionals` is italic and its styles are merged into pinned groups, so `styles.conditionals = {}` is now set; only comments are italic. Still [U]: `color_overrides` (not in the pasted lines) and the visual result.
+- M3 follow-ups: tmux-continuum is not installed (`~/.tmux/plugins/tmux-continuum` does not exist), so the `status-right` question is moot for now. delta is not installed. The Starship git segment renders in the Architect's prompt (`feature/color-palette !2`).
 

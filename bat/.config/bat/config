@@ -2,3 +2,5 @@
 # After the first stow and after every palette change: `bat cache --build`
 # (`batcat cache --build` on Ubuntu).
 --theme="directorate-sodium"
+# Comments are italic in the theme (theme/SPEC.md); bat hides italics unless asked.
+--italic-text=always
