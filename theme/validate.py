@@ -6,7 +6,7 @@ reported together with a suggested nudged value.
 
 from dataclasses import dataclass
 from itertools import product
-from typing import Literal
+from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import (
     HexColour,
@@ -19,6 +19,32 @@ from theme.colour import (
 )
 
 MAXIMUM_NUDGE_STEPS = 100
+
+
+class ContrastEntry(TypedDict):
+    """One contrast entry as written in the palette file."""
+
+    foreground: str
+    background: str
+    minimum: float
+    required: NotRequired[bool]
+    adjust: NotRequired[Literal["foreground", "background"]]
+
+
+class SeparationEntry(TypedDict):
+    """One separation entry as written in the palette file: every first against every second."""
+
+    first: list[str]
+    second: list[str]
+    required: NotRequired[bool]
+
+
+class ValidationTable(TypedDict):
+    """The palette file's `[validation]` table."""
+
+    minimum_delta_e: float
+    contrast: list[ContrastEntry]
+    separation: list[SeparationEntry]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,7 +105,7 @@ class RuleResult:
         return self.required and not self.passed
 
 
-def rules_from_table(*, validation_table: dict[str, object]) -> ValidationRules:
+def rules_from_table(*, validation_table: ValidationTable) -> ValidationRules:
     """Build typed rules from the palette file's `[validation]` table.
 
     What: expands the compact table into one rule per pair of roles.

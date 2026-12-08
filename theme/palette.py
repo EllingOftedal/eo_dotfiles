@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from theme.colour import HexColour, is_hex_colour
+from theme.validate import ValidationTable
 
 DEFAULT_PALETTE_PATH = Path(__file__).parent / "palette.toml"
 
@@ -38,7 +39,7 @@ class Palette:
 
     name: str
     roles: dict[str, HexColour]
-    validation_table: dict[str, object]
+    validation_table: ValidationTable
 
 
 def load_palette(*, palette_path: Path = DEFAULT_PALETTE_PATH) -> Palette:
