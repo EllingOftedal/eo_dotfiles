@@ -232,3 +232,26 @@ def check_rules(*, rules: ValidationRules, roles: dict[str, HexColour]) -> list[
         check_separation_rule(rule=rule, roles=roles) for rule in rules.separation
     ]
     return contrast_results + separation_results
+
+
+def check_ansi_separation(
+    *, ansi_colours: dict[str, HexColour], frontier: HexColour, minimum_delta_e: float
+) -> list[RuleResult]:
+    """Check design rule 5: every derived terminal colour stays clear of `frontier`.
+
+    What: returns one required `RuleResult` per ANSI slot.
+    How: CIEDE2000 between the slot and `frontier`, with the same nudge suggestion as any
+    other separation rule (the suggestion names the slot; its source role is what to edit).
+    Why: the slots are derived, so a palette change can move one towards orange without
+    any role rule noticing; this is checked on every render, not only in a test.
+    """
+    roles = {**ansi_colours, "frontier": frontier}
+    return [
+        check_separation_rule(
+            rule=SeparationRule(
+                first="frontier", second=slot, minimum_delta_e=minimum_delta_e, required=True
+            ),
+            roles=roles,
+        )
+        for slot in ansi_colours
+    ]

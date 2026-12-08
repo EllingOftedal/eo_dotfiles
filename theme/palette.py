@@ -19,6 +19,7 @@ REQUIRED_SECTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "path": ("", ("frontier", "route", "visited")),
     "status": ("", ("ok", "warn", "error", "info", "hint")),
     "syntax": ("syntax_", ("keyword", "function", "string", "type", "number", "comment")),
+    "ansi": ("ansi_", ("mauve",)),
 }
 
 
@@ -40,6 +41,28 @@ class Palette:
     name: str
     roles: dict[str, HexColour]
     validation_table: ValidationTable
+
+
+def _validation_table_problems(
+    *, validation_table: dict[str, object], roles: dict[str, HexColour]
+) -> list[str]:
+    """List missing keys in `[validation]` and rule roles that the palette does not define."""
+    problems = [
+        f"[validation] is missing '{key}'"
+        for key in ("minimum_delta_e", "contrast", "separation")
+        if key not in validation_table
+    ]
+    if problems:
+        return problems
+    named_roles: list[str] = []
+    for contrast_entry in validation_table["contrast"]:
+        named_roles += [contrast_entry["foreground"], contrast_entry["background"]]
+    for separation_entry in validation_table["separation"]:
+        named_roles += [*separation_entry["first"], *separation_entry["second"]]
+    return [
+        f"[validation] names unknown role '{role}'"
+        for role in sorted(set(named_roles) - set(roles))
+    ]
 
 
 def load_palette(*, palette_path: Path = DEFAULT_PALETTE_PATH) -> Palette:
@@ -66,10 +89,13 @@ def load_palette(*, palette_path: Path = DEFAULT_PALETTE_PATH) -> Palette:
             else:
                 problems.append(f"[{section_name}] {key} = {value!r} is not a #rrggbb colour")
 
+    validation_table = document.get("validation", {})
+    problems.extend(_validation_table_problems(validation_table=validation_table, roles=roles))
+
     name = document.get("meta", {}).get("name")
     if not isinstance(name, str) or not name:
         problems.append("[meta] name is missing")
     if problems:
         raise PaletteError(f"{palette_path}: " + "; ".join(problems))
 
-    return Palette(name=name, roles=roles, validation_table=document.get("validation", {}))
+    return Palette(name=name, roles=roles, validation_table=validation_table)

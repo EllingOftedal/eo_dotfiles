@@ -39,6 +39,9 @@ type     = "#7fb4c9"  # also decorators, builtins
 number   = "#cfa07e"  # also constants (True/None)
 comment  = "#5a7068"  # italic
 
+[ansi]  # exposed as ansi_mauve; the 16 terminal colours are derived in theme/derive.py
+mauve = "#b294bb"  # off-palette: no role is magenta, but terminals need slot 5
+
 [validation]
 # CIEDE2000 threshold for every separation rule.
 minimum_delta_e = 12.0

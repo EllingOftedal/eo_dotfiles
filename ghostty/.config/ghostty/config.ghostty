@@ -66,3 +66,6 @@ keybind = alt+g=scroll_to_top
 # # which is explained in the docs for that config option.
 # # Just for example:
 # resize-overlay-duration = 4s 200ms
+
+# Colours: rendered from theme/palette.toml into themes/directorate-sodium.
+theme = directorate-sodium

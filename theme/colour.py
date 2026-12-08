@@ -122,6 +122,19 @@ def shift_lightness(*, hex_colour: HexColour, amount: float) -> HexColour:
     return lab_to_hex((min(100.0, max(0.0, lightness + amount)), a_axis, b_axis))
 
 
+def mix_in_lab(*, start: HexColour, end: HexColour, fraction: float) -> HexColour:
+    """Return the colour `fraction` of the way from `start` to `end`, interpolated in Lab."""
+    start_lab = hex_to_lab(start)
+    end_lab = hex_to_lab(end)
+    return lab_to_hex(
+        (
+            start_lab[0] + (end_lab[0] - start_lab[0]) * fraction,
+            start_lab[1] + (end_lab[1] - start_lab[1]) * fraction,
+            start_lab[2] + (end_lab[2] - start_lab[2]) * fraction,
+        )
+    )
+
+
 def _hue_degrees(*, a_axis: float, b_axis: float) -> float:
     """Return the hue angle in degrees, 0-360, with 0 for a neutral colour."""
     if a_axis == 0 and b_axis == 0:

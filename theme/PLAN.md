@@ -728,3 +728,14 @@ Verdict: Approve. No Medium or High findings. The Architect approved the plan di
 | R3-L2 | Low | Fixed (§8) | D15 and D17 read | D15 reworded; D17 moved before D18 |
 | R3-L3 | Low | Fixed (M3) | not yet tested; `start-server` behaviour unverified | the check uses a detached session on a private socket and must first fail on a broken file |
 | R3-L4 | Low | Fixed (§3 tmux) | continuum's use of `status-right` not checked yet | template limited to `*-style` options; checked in M3 |
+
+### Round 4
+
+Scope: M0 and M1. Verdict: Approve with feedback. The "From the Architect" section of the message was an unfilled placeholder; the Architect's own words in the same message were to consider the feedback before starting M2.
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R4-1 | Medium | Fixed (`CLAUDE.md` checks) | Nothing imports or reads `__pycache__`; the keybind planned for M7 runs `python3 -m theme` from source. `theme/__pycache__`, `theme/tests/__pycache__` and `.ruff_cache` existed on disk | The on-disk caches are deleted. All checks now run with `python -B` and `ruff --no-cache`, and `CLAUDE.md` says so. The M7 keybind will use `python3 -B`. Untracking and the `.gitignore` line are the Architect's |
+| R4-2 | Medium | Fixed (`palette.py`, `test_validate.py`) | Reproduced the reviewer's reading of the code: `rules_from_table` and `check_*_rule` index roles and table keys directly | `load_palette` now reports missing `[validation]` keys and every unknown role named by a rule in the same `PaletteError`. Two tests added |
+| R4-L1 | Low | Deferred (M5) | `SPEC.md` rule 2 and PLAN §3 Waybar read | The connector rule is settled in `SPEC.md` when Waybar is built; the `route` underline fallback is already ruled out by the `visited` underline |
+

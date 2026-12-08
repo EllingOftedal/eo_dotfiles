@@ -8,12 +8,21 @@ from theme.colour import contrast_ratio, delta_e_between
 from theme.palette import DEFAULT_PALETTE_PATH, PaletteError, load_palette
 from theme.validate import (
     ContrastRule,
+    RuleResult,
     SeparationRule,
+    Suggestion,
     check_contrast_rule,
     check_rules,
     check_separation_rule,
     rules_from_table,
 )
+
+
+def require_suggestion(*, result: RuleResult) -> Suggestion:
+    """Return the result's suggestion, failing the test if there is none."""
+    if result.suggestion is None:
+        raise AssertionError(f"{result.description} has no suggestion")
+    return result.suggestion
 
 
 class ShippedPaletteTests(unittest.TestCase):
@@ -52,11 +61,9 @@ class SuggestionTests(unittest.TestCase):
         )
         result = check_contrast_rule(rule=rule, roles=roles)
         self.assertTrue(result.blocks_rendering)
-        self.assertIsNotNone(result.suggestion)
-        self.assertEqual(result.suggestion.role, "text")
-        self.assertGreaterEqual(
-            contrast_ratio(first=result.suggestion.value, second="#13201b"), 3.0
-        )
+        suggestion = require_suggestion(result=result)
+        self.assertEqual(suggestion.role, "text")
+        self.assertGreaterEqual(contrast_ratio(first=suggestion.value, second="#13201b"), 3.0)
         self.assertEqual(roles, {"text": "#566b63", "panel": "#13201b"})
 
     def test_contrast_suggestion_can_move_the_background(self) -> None:
@@ -66,10 +73,9 @@ class SuggestionTests(unittest.TestCase):
             foreground="text", background="block", minimum=4.5, required=True, adjust="background"
         )
         result = check_contrast_rule(rule=rule, roles=roles)
-        self.assertEqual(result.suggestion.role, "block")
-        self.assertGreaterEqual(
-            contrast_ratio(first="#0b1210", second=result.suggestion.value), 4.5
-        )
+        suggestion = require_suggestion(result=result)
+        self.assertEqual(suggestion.role, "block")
+        self.assertGreaterEqual(contrast_ratio(first="#0b1210", second=suggestion.value), 4.5)
 
     def test_separation_failure_suggests_a_passing_second_role(self) -> None:
         """The suggested value for the second role is far enough from the first."""
@@ -79,10 +85,9 @@ class SuggestionTests(unittest.TestCase):
         )
         result = check_separation_rule(rule=rule, roles=roles)
         self.assertTrue(result.blocks_rendering)
-        self.assertEqual(result.suggestion.role, "syntax_number")
-        self.assertGreaterEqual(
-            delta_e_between(first="#ff8a2a", second=result.suggestion.value), 12.0
-        )
+        suggestion = require_suggestion(result=result)
+        self.assertEqual(suggestion.role, "syntax_number")
+        self.assertGreaterEqual(delta_e_between(first="#ff8a2a", second=suggestion.value), 12.0)
 
     def test_identical_colours_still_get_a_suggestion(self) -> None:
         """Two equal colours have no direction between them but are still separable."""
@@ -122,6 +127,42 @@ class PaletteLoadingTests(unittest.TestCase):
         message = str(raised.exception)
         self.assertIn("frontier = 'orange'", message)
         self.assertIn("missing 'route'", message)
+
+    def write_scratch_palette(self, *, directory: str, text: str) -> Path:
+        """Write palette text into a scratch directory and return its path."""
+        scratch_path = Path(directory) / "palette.toml"
+        scratch_path.write_text(text, encoding="utf-8")
+        return scratch_path
+
+    def test_unknown_rule_roles_are_all_reported(self) -> None:
+        """Rules naming roles the palette lacks give one error listing each of them."""
+        text = DEFAULT_PALETTE_PATH.read_text(encoding="utf-8")
+        broken = text.replace('foreground = "fg_dim", ', 'foreground = "fg_dimm",').replace(
+            'first = ["info"]', 'first = ["inf"]'
+        )
+        self.assertNotEqual(broken.count("fg_dimm"), 0)
+        with tempfile.TemporaryDirectory() as directory:
+            scratch_path = self.write_scratch_palette(directory=directory, text=broken)
+            with self.assertRaises(PaletteError) as raised:
+                load_palette(palette_path=scratch_path)
+        message = str(raised.exception)
+        self.assertIn("unknown role 'fg_dimm'", message)
+        self.assertIn("unknown role 'inf'", message)
+
+    def test_missing_validation_keys_are_reported(self) -> None:
+        """A palette without its validation table is rejected, not a KeyError later."""
+        text = DEFAULT_PALETTE_PATH.read_text(encoding="utf-8")
+        without_table = text[: text.index("[validation]")]
+        without_threshold = text.replace("minimum_delta_e = 12.0", "")
+        with tempfile.TemporaryDirectory() as directory:
+            for broken, expected in (
+                (without_table, "[validation] is missing 'contrast'"),
+                (without_threshold, "[validation] is missing 'minimum_delta_e'"),
+            ):
+                scratch_path = self.write_scratch_palette(directory=directory, text=broken)
+                with self.subTest(expected=expected), self.assertRaises(PaletteError) as raised:
+                    load_palette(palette_path=scratch_path)
+                self.assertIn(expected, str(raised.exception))
 
 
 if __name__ == "__main__":

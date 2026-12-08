@@ -1,0 +1,18 @@
+# Target registry: one table per rendered file.
+#   template        file name under theme/templates/
+#   output          path relative to the repository root (first component = Stow package)
+#   environment     "arch", "shared" or "windows"; must match packages/<environment>.txt
+#   reload          command that makes a running app pick the file up (optional)
+#   manual_install  set for files copied by hand outside Stow (optional)
+
+[alacritty]
+template = "alacritty.toml"
+output = "system-windows/alacritty/directorate-sodium.toml"
+environment = "windows"
+manual_install = "see system-windows/INSTALL.md"
+
+[ghostty]
+template = "ghostty-theme"
+output = "ghostty/.config/ghostty/themes/directorate-sodium"
+environment = "arch"
+reload = ["pkill", "-USR2", "-x", "ghostty"]

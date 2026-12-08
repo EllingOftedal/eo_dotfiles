@@ -74,7 +74,7 @@ Per-app meaning of `visited`:
 | 2 | `ok` | 10 | lighter `ok` |
 | 3 | `warn` | 11 | lighter `warn` |
 | 4 | `info` | 12 | lighter `info` |
-| 5 | mauve `#b294bb` (off-palette) | 13 | lighter mauve |
+| 5 | `ansi_mauve` (`[ansi] mauve`, off-palette) | 13 | lighter mauve |
 | 6 | `route` | 14 | lighter `route` |
 | 7 | `fg` | 15 | lighter `fg` |
 

@@ -1,0 +1,25 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/ghostty-theme
+background = @@{bg}
+foreground = @@{fg}
+cursor-color = @@{frontier}
+cursor-text = @@{bg}
+selection-background = @@{selection}
+selection-foreground = @@{fg}
+split-divider-color = @@{line}
+palette = 0=@@{ansi_0}
+palette = 1=@@{ansi_1}
+palette = 2=@@{ansi_2}
+palette = 3=@@{ansi_3}
+palette = 4=@@{ansi_4}
+palette = 5=@@{ansi_5}
+palette = 6=@@{ansi_6}
+palette = 7=@@{ansi_7}
+palette = 8=@@{ansi_8}
+palette = 9=@@{ansi_9}
+palette = 10=@@{ansi_10}
+palette = 11=@@{ansi_11}
+palette = 12=@@{ansi_12}
+palette = 13=@@{ansi_13}
+palette = 14=@@{ansi_14}
+palette = 15=@@{ansi_15}

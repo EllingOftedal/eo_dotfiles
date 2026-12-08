@@ -20,17 +20,20 @@ Python 3.14, standard library only. Ruff for format and lint (`pyproject.toml`).
 
 Run from the repo root. Parts that do not exist yet (before their milestone) are skipped.
 
+Bytecode and Ruff caches are never needed and must not be created in the repo: run Python
+with `-B` and Ruff with `--no-cache`.
+
 Fast check:
 
 ```bash
-ruff check theme && python -m theme validate
+ruff check --no-cache theme && python -B -m theme validate
 ```
 
-Full check (Arch only):
+Full check (Arch only; `render --check` fails if a committed output is stale):
 
 ```bash
-ruff format --check theme && ruff check theme \
-  && python -m unittest discover -s theme/tests -t . \
-  && python -m theme validate \
-  && python -m theme render --check
+ruff format --no-cache --check theme && ruff check --no-cache theme \
+  && python -B -m unittest discover -s theme/tests -t . \
+  && python -B -m theme validate \
+  && python -B -m theme render --check
 ```
