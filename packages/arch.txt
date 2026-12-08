@@ -1,0 +1,6 @@
+env-arch
+niri
+waybar
+ghostty
+fuzzel
+mako

@@ -1,0 +1,21 @@
+# Tooling configuration only: the theme renderer is run as `python -m theme`, not installed.
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+include = ["theme/**/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # import sorting
+    "UP",   # modern syntax for the target version
+    "B",    # likely bugs
+    "SIM",  # simplifications
+    "PTH",  # pathlib over os.path
+    "ANN",  # type hints are mandatory
+    "D1",   # every public module, class and function has a docstring
+    "RUF",
+]

@@ -3,17 +3,26 @@
 Managed with GNU Stow. Clone to `~/dotfiles`.
 
 ## Packages
-- Shared: `zsh nvim starship tmux git`
-- WSL: `env-wsl nvim-wsl`
-- Arch: `env-arch niri waybar ghostty fuzzel mako`
+Listed per environment in `packages/`:
+- `packages/shared.txt`: Arch and WSL
+- `packages/arch.txt`: Arch only
+- `packages/wsl.txt`: WSL only
+
+`theme/`, `packages/`, `system-arch/` and `system-windows/` are not Stow packages.
 
 ## Install
 ```bash
 mkdir -p ~/.config/zsh ~/.config/git   # prevent stow folding these dirs
 cd ~/dotfiles
-stow -nv <packages>                    # preview
-stow -v  <packages>
+# Arch (add -n to preview)
+cat packages/shared.txt packages/arch.txt | xargs stow -v
+# WSL
+cat packages/shared.txt packages/wsl.txt | xargs stow -v
 ```
+
+## Theme
+Colours come from one palette, `theme/palette.toml`, rendered into the packages by
+`python -m theme render` (Arch only; outputs are committed). See `theme/SPEC.md`.
 
 ## Private, untracked files
 - `~/.config/zsh/local.zsh`

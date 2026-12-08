@@ -1,0 +1,8 @@
+zsh
+nvim
+starship
+tmux
+git
+yazi
+bat
+fzf
