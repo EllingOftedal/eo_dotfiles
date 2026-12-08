@@ -1,0 +1,717 @@
+# PLAN: "Directorate terminal, sodium signal" theme pipeline
+
+Status: **draft, revised after review round 2, awaiting approval**. Contract: `theme/BRIEF.md`. Review findings: `theme/REVIEW.md` (reviewer-owned; the implementer never edits it). Round 1 arrived as a relayed message, not as a file; its findings are answered in section 9 as R1-1 … R1-9.
+
+Scope (user decision, round 1): the renderer is an on-demand config generator from one shared palette. It is not a live or continuous system; the keybind is an iteration tool.
+
+The six round 1 decisions were confirmed by the user directly on 2026-12-08. From round 2 on, review messages mark the user's statements "From the Architect" and the reviewer's "From the Claude Code reviewer". Editing this file in response to review rounds is authorised by the Architect.
+
+Verification legend used throughout:
+
+- **[V]** verified on this machine (local docs, command output, or a scratch test).
+- **[U]** unverified: from memory of the official docs; the "how to verify" is given and is done in the milestone that touches it.
+
+## 0. Baseline: what was inspected
+
+Machine: Arch, kernel 7.3.7-arch1-1, Python 3.14.10 **[V]**. Not WSL.
+
+Installed **[V]**: niri 26.04, Waybar, mako, fuzzel 1.15.0, Ghostty 1.4.0, Neovim 0.12.7, Starship 1.28.0, fzf 0.75.0, bat 0.27.0, Yazi 26.9.1, tuigreet 0.11.2, Limine 12.11.3, stow.
+Missing **[V]**: `ruff`, `delta`. Install (no snapshot needed; roll back with `pacman -Rs`): `sudo pacman -S --needed ruff git-delta`.
+
+Repo state **[V]**:
+
+- Stow packages: `env-arch env-wsl fuzzel ghostty git mako niri nvim nvim-wsl starship tmux waybar zsh`. Environment split exists only as lists in `README.md`.
+- No `CLAUDE.md`, no theme files, no config for yazi, bat, fzf, delta, tuigreet or Limine.
+- Ghostty, fuzzel and mako configs are entirely commented-out defaults. Waybar is the stock sample (`sway/*` modules; `niri/workspaces` defined but not placed). Starship uses hard-coded hex. niri has stock `focus-ring`/`border` colours.
+- Neovim is LazyVim with `catppuccin/nvim`, `flavour = "mocha"`, no overrides (`nvim/.config/nvim/lua/plugins/colorscheme.lua`).
+- `~/.config/{niri,waybar,ghostty,mako,fuzzel,nvim}` and `~/.config/starship.toml` are folded Stow symlinks into the repo (full table in section 1), so **a render into those packages is live immediately**.
+- `git` does not work inside the implementer's sandbox (see section 8, item 1).
+
+Cannot be verified from this machine/sandbox: anything on WSL; delta (not installed); the installed tuigreet and Limine configs (`/etc/greetd`, `/boot` unreadable); how any app looks.
+
+### Palette check (computed in a scratch script, stdlib only) [V]
+
+| Brief rule | Value | Min | Result |
+|---|---|---|---|
+| `fg` on `bg` | 12.60 | 7 | pass |
+| `fg_dim` on `bg` | 7.31 | 4.5 | pass |
+| `fg_muted` on `bg` | 3.32 | 3 | pass |
+| `fg` on `selection` | 8.21 | 4.5 | pass |
+| `fg` on `surface` | 11.17 | 4.5 | pass |
+| `bg` on `route` | 10.93 | 4.5 | pass |
+| `bg` on `frontier` | 8.05 | 4.5 | pass |
+
+| Brief pair | ΔE2000 |
+|---|---|
+| `frontier`/`warn` | 24.8 |
+| `accent_primary`/`route` | 17.7 |
+| `accent_primary`/`ok` | 13.7 |
+| `string`/`number` | 15.5 |
+| `visited`/`accent_primary` | 26.0 |
+| `ok`/`route` | 29.5 |
+
+Proposed threshold: **ΔE 12**. Everything in the brief passes.
+
+Outside the brief's list, three results are tight:
+
+| Pair | Value | Why it matters | Candidate nudge |
+|---|---|---|---|
+| `number`/`frontier` | ΔE 10.8 | muted orange syntax next to the only hot colour (rule 1) | `number = "#cfa07e"`: 14.7 to `frontier`, 13.4 to `string`, 8.1:1 on `bg` |
+| `fg_muted` on `surface` | 2.94:1 | comments on the cursorline | `fg_muted = "#5a7068"`: 3.16 on `surface`, 3.57 on `bg` |
+| `type`/`info` | ΔE 9.7 | syntax vs diagnostics; low stakes | none proposed; advisory only |
+
+`fg_muted` on `selection` is 2.16:1 (comments in visual mode). No small nudge fixes it; proposed as accepted.
+
+### Palette after the round 1 decisions [V]
+
+Decided: `number = "#cfa07e"`, `fg_muted = "#5a7068"` (and `syntax.comment` with it), ANSI 8 = Lab midpoint of `fg_muted` and `fg_dim`. Recomputed with those values:
+
+| Check | Value | Min |
+|---|---|---|
+| `fg_muted` on `bg` / `surface` / `bg_alt` | 3.57 / 3.16 / 3.71 | 3 |
+| `number`/`frontier` | ΔE 14.7 | 12 |
+| `number`/`string` | ΔE 13.4 | 12 |
+| `number`/`warn`, `number`/`error` | ΔE 20.9, 22.4 | advisory |
+| ANSI 8 = `#748b82` on `bg` / `surface` | 5.20 / 4.61 | — |
+| all 15 status × path pairs | lowest `hint`/`route` 19.7 | 12 |
+| all 16 ANSI slots vs `frontier` (bright = Lab L +8) | lowest ANSI 9 `#f96d62` at 20.5 | 12 |
+
+Note: the ANSI 8 midpoint comes out at 5.20:1, not the "about 4.7:1" quoted earlier. The earlier figure was estimated against the old `fg_muted`; the midpoint moved up with the nudge. The rule (midpoint) is kept; the number is corrected.
+
+`selection` on `fg_muted` is now 2.32:1, still advisory.
+
+## 1. Repo layout (deliverable 1)
+
+```
+theme/
+  BRIEF.md             original task prompt, verbatim
+  PLAN.md              this file
+  REVIEW.md            reviewer-owned
+  SPEC.md              design rules, role semantics, thresholds
+  palette.toml         single source of truth
+  targets.toml         target registry
+  __main__.py          CLI (python -m theme)
+  palette.py           load + structural validation
+  colour.py            colour maths
+  derive.py            ANSI 16 + catppuccin ramp
+  validate.py          contrast + separation rules
+  render.py            template rendering
+  reload.py            reload commands
+  templates/           one template per target
+  tests/               stdlib unittest
+pyproject.toml         Ruff config only
+CLAUDE.md              short project instructions
+packages/
+  arch.txt             Stow packages for Arch only, one per line
+  shared.txt           Stow packages for Arch and WSL
+system-arch/           not a Stow package: Limine + greetd fragments, INSTALL.md
+system-windows/        not a Stow package: Alacritty colour file for the WSL host, INSTALL.md
+yazi/ bat/ fzf/        new shared Stow packages
+```
+
+- Existing packages are not moved or renamed.
+- Generated files sit beside hand-written config and start with a "generated from theme/palette.toml, do not edit" header. The header has no timestamp, so re-rendering is idempotent.
+- Environments are explicit package lists (user decision E). `packages/shared.txt`: `zsh nvim starship tmux git yazi bat fzf`. `packages/arch.txt`: `env-arch niri waybar ghostty fuzzel mako`. `env-wsl` and `nvim-wsl` stay WSL-only and get `packages/wsl.txt` so the one-liner is symmetrical.
+- Stow one-liners, documented in `README.md` (run from the repo root; preview with `-n`):
+  - Arch: `cat packages/shared.txt packages/arch.txt | xargs stow -v`
+  - WSL: `cat packages/shared.txt packages/wsl.txt | xargs stow -v`
+- Each registry entry carries `environment = "arch" | "shared" | "windows"`. A test asserts that the first path component of every stowable target's output is in the list matching its `environment`. Targets with a `manual_install` note (`system-arch/`, `system-windows/`) are exempt.
+- Ghostty is an Arch target (user decision E; deviation D11). WSL gets an Alacritty colour file instead, rendered to `system-windows/`.
+- `theme/`, `packages/`, `system-arch/` and `system-windows/` are never stowed. None has a `.config` tree, so stowing one by mistake would be visibly wrong.
+- Rendered outputs are committed, so WSL only pulls and stows and never runs the renderer.
+
+### What is live after a render, and what needs a stow step [V]
+
+| Package | State of `~/.config/…` now | After a render |
+|---|---|---|
+| `niri`, `waybar`, `ghostty`, `mako`, `fuzzel`, `nvim`, `starship` | folded symlink into the repo | live immediately, including new files |
+| `git` | real directory (deliberately unfolded, see README) | a new file such as `delta-theme` needs `stow -R git` |
+| `bat`, `fzf`, `yazi` | do not exist | need a first `stow bat fzf yazi` |
+| `tmux` | `~/.tmux.conf` is a single file symlink; `~` is not folded | the new `~/.tmux-theme.conf` needs `stow -R tmux` |
+
+Each milestone report lists the stow commands its new files need. The implementer never runs `stow`.
+
+Proposed `CLAUDE.md` content (short): pointer to `theme/SPEC.md`; rendered files are generated and edited only through templates; fast check `ruff check theme && python -m theme validate`; full check adds `ruff format --check theme`, `python -m unittest discover theme/tests` and `python -m theme render --dry-run`; a render is live on this machine.
+
+### Decision / Tradeoffs
+
+- **README lists vs machine-readable package lists.** Round 1 decision: plain text lists under `packages/` plus a documented one-liner. They cost three small files, and in return the environment split is testable against the registry. No wrapper script.
+- **Commit rendered outputs vs render on each machine.** Committing means generated files show up in diffs, but WSL needs no Python 3.14 and a clone works without a build step. Chosen: commit.
+
+## 2. Renderer design (deliverable 2)
+
+### Modules
+
+| Module | Responsibility | Knows about apps? |
+|---|---|---|
+| `palette.py` | read `palette.toml` with `tomllib`; reject missing roles and malformed hex; return `Palette` | no |
+| `colour.py` | hex ↔ sRGB ↔ linear ↔ XYZ ↔ Lab, WCAG contrast ratio, CIEDE2000, Lab mix, Lab lightness shift | no |
+| `derive.py` | ANSI 0–15, off-palette mauve, catppuccin grey ramp, from roles | no (catppuccin slot names are data in the template) |
+| `validate.py` | apply contrast and separation rules; produce findings with a suggested nudge | no |
+| `render.py` | build the substitution context; render one target | no |
+| `reload.py` | run a target's reload command | no |
+| `__main__.py` | argument parsing, orchestration, exit codes | no |
+| `targets.toml` + `templates/` | everything app-specific | yes |
+
+### Data types
+
+- `type HexColour = str`
+- `Palette`: frozen dataclass; `name: str`, `roles: dict[str, HexColour]`. Role keys are flat: `bg`, `frontier`, `syntax_keyword`, …
+- `ContrastRule`: `foreground`, `background`, `minimum`, `required: bool`.
+- `SeparationRule`: `first`, `second`, `minimum_delta_e`, `required: bool`.
+- `Finding`: `rule`, `measured`, `severity: Literal["fail", "advisory"]`, `suggestion: HexColour | None`.
+- `Target`: `name`, `template: Path`, `output: Path`, `environment: Literal["arch", "shared", "windows"]`, `reload: list[str] | None`, `manual_install: str | None`.
+
+Rules live in `palette.toml` under `[validation]`, so thresholds are data and sit next to the colours they constrain.
+
+Required rules, beyond the brief's list (round 1):
+
+- `number`/`frontier` ≥ ΔE 12 and `fg_muted` on `surface` ≥ 3:1 (user decision D).
+- Rule 3 encoded: every status × path pair (5 × 3) ≥ ΔE 12 (R1-5).
+- Every derived ANSI slot ≥ ΔE 12 from `frontier` (R1-5). This is checked by the validator at render time, not only in a test, because the slots change with the palette.
+
+`validate` also reports roles that no template references (R1-9). Today that is `grid`: no target can draw decorative linework yet. Unused roles are advisory, not failures.
+
+Nudge suggestion: step the offending colour's Lab lightness (contrast) or hue/chroma away from its partner (separation) until the rule passes, and report the first passing value. Reported only; never written.
+
+### Template context and delimiter
+
+Each role is exposed in the formats apps need: `bg` (`#0b1210`), `bg_hex` (`0b1210`), `bg_rgb` (`11, 18, 16`). Derived values join the same namespace (`ansi_0` … `ansi_15`, `ramp_*`). The choice of format is made in the template.
+
+Templates use a `string.Template` subclass with `delimiter = "@@"`, so placeholders read `@@{frontier}`. Reason: Starship, zsh and fzf files are full of `$`, and GTK CSS uses `@`. Scratch-tested **[V]**: `$directory` and `@define-color` pass through untouched. `substitute` (not `safe_substitute`) is used, so an unknown role is an error.
+
+### Registry
+
+`targets.toml`, one table per target:
+
+```toml
+[waybar]
+template     = "waybar-theme.css"
+output       = "waybar/.config/waybar/theme.css"
+environment  = "arch"
+reload       = ["pkill", "-USR2", "waybar"]
+```
+
+### CLI
+
+```
+python -m theme validate
+python -m theme list
+python -m theme render [--target NAME] [--environment arch|shared]
+                       [--dry-run] [--output-root DIR] [--reload] [--allow-failures]
+```
+
+- `render` validates first and writes nothing on a failed required rule unless `--allow-failures`.
+- `--dry-run` prints a unified diff (`difflib`) against the current outputs.
+- `--output-root DIR` writes the same tree under `DIR`, because a render into the repo is live here.
+- `--reload` runs reload commands only for targets whose output changed.
+- Exit codes: 0 ok, 1 validation failure, 2 usage.
+- Rendering is deterministic: no timestamps, registry and context iterated in sorted order, so a second render of an unchanged palette changes nothing (R1-9).
+
+**Stale-output check (adopted by the Architect, round 2; Arch only).** `render --check` writes nothing and exits 1 if any output on disk differs from what the palette renders, naming the stale targets. It is built in M2 and is part of the full check in `CLAUDE.md`. It is not run on WSL, which never renders. Consequence: a hand edit to a generated file fails the full check, which is intended.
+
+### Tests
+
+Stdlib `unittest` in `theme/tests/`:
+
+- CIEDE2000 against all 34 Sharma, Wu and Dalal reference pairs, to 4 decimal places.
+- WCAG contrast: black on white = 21, and a non-trivial oracle (`#767676` on `#ffffff` = 4.54, the well-known AA boundary grey).
+- Derived ANSI: every slot ≥ ΔE 12 from `frontier`.
+- Registry: each stowable target's package is in the list matching its `environment`.
+- Idempotence: rendering twice to a temporary root gives byte-identical trees.
+
+`SPEC.md` records the constants: sRGB linearisation threshold 0.04045, exponent 2.4, D65 white point.
+
+### Decision / Tradeoffs
+
+- **`@@` delimiter vs escaping `$$`.** Escaping keeps stock `string.Template` but makes Starship and shell templates unreadable and error-prone. Chosen: subclass with `@@`.
+- **Flat role keys vs nested (`path.frontier`).** `string.Template` identifiers cannot contain dots. Flat keys; the TOML keeps its sections for readability.
+- **Rules in `palette.toml` vs in code.** Data is easier to review and to change with the palette. Chosen: data.
+- **Tests.** Not asked for in the brief. Added only for the colour maths, where a silent bug would invalidate the validation.
+
+## 3. Per-app mapping (deliverable 3)
+
+### Arch-only
+
+**niri** — output `niri/.config/niri/theme.kdl`; hand-added `include "theme.kdl"` in `config.kdl`. Format: KDL, CSS colour strings.
+Docs: https://yalter.github.io/niri/Configuration%3A-Layout.html, https://yalter.github.io/niri/Configuration%3A-Include.html
+
+| Role | Key |
+|---|---|
+| `frontier` | `layout.focus-ring.active-color`: the focused window on the focused monitor |
+| `visited` | `layout.focus-ring.inactive-color`: the last-focused window on each other monitor, where focus returns |
+| `error` | `layout.focus-ring.urgent-color` |
+| (none) | `layout.border`: stays `off`; other windows are unframed |
+| `route` | `layout.insert-hint.color` (with alpha) |
+| `frontier` / `visited` | `layout.tab-indicator.active-color` / `inactive-color` |
+| `bg_alt` | `layout.shadow.color` (with alpha), `layout.background-color` |
+
+User decision B. `SPEC.md` records the niri meaning of `visited` as "last-focused window on inactive monitors". The target setup is three monitors; this machine has one now, so the inactive ring cannot be seen or tested yet.
+
+**[U]** that an included `layout {}` block merges with the one in `config.kdl`. Verify: `niri validate -c <scratch copy>`.
+
+**Waybar** — output `waybar/.config/waybar/theme.css` (`@define-color` only); hand-written `style.css` imports it. Format: GTK3 CSS.
+Docs: https://github.com/Alexays/Waybar/wiki/Styling, https://github.com/Alexays/Waybar/wiki/Module:-Niri
+
+| Role | Selector |
+|---|---|
+| `bg_alt` / `fg_dim` | `window#waybar` background / text |
+| `line` | bar bottom hairline |
+| `fg_muted` | `#workspaces button.empty` |
+| `visited` | `#workspaces button` (occupied): text colour |
+| `visited` | `#workspaces button.active` (the visible workspace on that monitor's bar): text plus a `visited` underline (`box-shadow: inset 0 -2px`) |
+| `frontier` | `#workspaces button.focused` (the single focused workspace): text and underline, overriding both |
+| `error` | `#workspaces button.urgent`, `#battery.critical` |
+| `warn` | `#battery.warning`, `#temperature.critical` |
+| `route` | connector between adjacent occupied buttons; `#battery.charging` |
+| `accent_primary` | `#clock` |
+
+`all-outputs` defaults to `false` **[V]** (`man 5 waybar-niri-workspaces`), so each monitor's bar shows only its own workspaces. `.active` and occupied therefore share a hue and differ in treatment: the underline mirrors niri's inactive focus ring (Architect decision, R2-1). On the focused monitor the visible workspace is also `.focused`, so its underline is `frontier`.
+
+Class names **[V]** from `man 5 waybar-niri-workspaces`. Selector order in the stylesheet: default, `.empty`, `.active`, `.focused`, `.urgent`, so `.focused` wins over `.active` (a focused workspace carries both).
+
+Config change (user decision C): minimal. In `config.jsonc`, replace `"sway/workspaces"` in `modules-left` (line 10) with `"niri/workspaces"` (already defined at line 53). The remaining `sway/*` modules render nothing under niri and are left for a later cleanup. `style.css` gets the `@import` and the workspace rules; the rest of the stock stylesheet is recoloured through the `@define-color` names, not rewritten.
+
+Limitation: connectors between visited nodes are not a Waybar feature. Approximation: a `route` border segment on occupied buttons that follow another occupied button (`button:not(.empty) + button:not(.empty)`). **[U]** that GTK3 CSS accepts `:not()` with `+` here; verify by loading the stylesheet. Fallback: a `route` underline on occupied buttons.
+
+**mako** — output `mako/.config/mako/config`, rendered whole. Format `#RRGGBB[AA]`. Docs: `man 5 mako`, https://github.com/emersion/mako/blob/master/doc/mako.5.scd
+
+| Role | Key |
+|---|---|
+| `surface` | `background-color` |
+| `fg` | `text-color` |
+| `line` | `border-color` |
+| `visited` | `progress-color` |
+| `error` | `[urgency=critical] border-color` |
+| `fg_dim` | `[urgency=low] text-color` |
+
+Rule 1: a notification is not "active now", so no `frontier` here.
+
+**fuzzel** — output `fuzzel/.config/fuzzel/theme.ini`; hand-added `include=` in `[main]`. Format `rrggbbaa`, no hash **[V]** (matches the commented defaults in the repo's `fuzzel.ini`). Docs: `man 5 fuzzel.ini`, https://codeberg.org/dnkl/fuzzel/src/branch/master/doc/fuzzel.ini.5.scd
+
+| Role | Key |
+|---|---|
+| `bg_alt` | `background` |
+| `fg` | `text`, `input`, `selection-text` |
+| `route` | `prompt`, `match` |
+| `fg_muted` | `placeholder`, `counter` |
+| `selection` | `selection` |
+| `frontier` | `selection-match` |
+| `line` | `border` |
+
+`include=` takes an absolute path or one starting with `~/` **[V]** (`man 5 fuzzel.ini`).
+
+**tuigreet** — output `system-arch/greetd/tuigreet-theme.txt` (the `--theme` argument). `--theme` exists in 0.11.2 **[V]** (`tuigreet --help`). Docs: https://github.com/apognu/tuigreet#theming
+
+| Component | Value | Resolves to (with the VT palette below) |
+|---|---|---|
+| `container` | `black` | `surface` |
+| `border` | `green` | `ok` |
+| `text`, `input` | `white` | `fg` |
+| `prompt` | `cyan` | `route` |
+| `time`, `action` | `darkgray` | ANSI 8 |
+| `button` | `yellow` | `warn` |
+
+Limitations:
+
+- **[U]** The value format. Upstream documents named ANSI colours only. Verify in the fork's README; if hex is accepted it is still useless on a 16-colour VT.
+- tuigreet runs on the Linux VT, so "green" is whatever the VT palette says. Proposal: also render `vt.default_red=`, `vt.default_grn=`, `vt.default_blu=` kernel parameters from the derived ANSI palette (docs: https://docs.kernel.org/admin-guide/kernel-parameters.html) for the Limine `cmdline`.
+- No VT slot can hold `frontier` under rule 5, so the greeter has no active-orange. See Deviations D7.
+
+**Limine** — output `system-arch/limine/theme.conf` (fragment). Format **[V]** from `/usr/share/doc/limine/CONFIG.md`.
+
+| Role | Key | Format |
+|---|---|---|
+| ANSI 0–7 | `term_palette` | 8 × `RRGGBB`, `;`-separated |
+| ANSI 8–15 | `term_palette_bright` | same |
+| `bg` | `term_background` | `TTRRGGBB` |
+| `fg` | `term_foreground` | `RRGGBB` |
+| `fg` (brighter) | `term_foreground_bright` | `RRGGBB` |
+| `surface` | `term_background_bright` | `RRGGBB` |
+| `accent_primary` | `interface_branding_colour` | `RRGGBB` |
+| `fg_dim` | `interface_help_colour` | `RRGGBB` |
+| `bg_alt` | `backdrop` | `RRGGBB` |
+
+`term_background` is rendered with the `00` transparency prefix (`00` + `bg_hex`).
+
+Limitations: no include mechanism, and `limine-snapper-sync` is installed and rewrites entries, so only a fragment of global options is rendered. The file is `/boot/limine.conf` **[V]** (`/etc/default/limine`: `ESP_PATH="/boot"`).
+
+`system-arch/INSTALL.md` (R1-7). `/boot` is the FAT32 ESP **[V]** (limine-snapper-sync README: `limine.conf` must be in the root of the FAT32 boot partition), so a Snapper snapshot does **not** cover it, and taking one makes limine-snapper-sync rewrite `limine.conf`. Order:
+
+0. Check Secure Boot and config enrolment (R2-2). Run `bootctl status` and look at the "Secure Boot" line. With Secure Boot active **and** a config checksum enrolled in the Limine EFI executable, any change to `limine.conf` panics at boot and the config editor is disabled **[V]** (`/usr/share/doc/limine/USAGE.md`). In that mode either re-run `limine enroll-config` after the edit (see `/usr/share/doc/limine/FAQ.md`) or do not apply the fragment. **[U]** this machine's state: the implementer's sandbox cannot read `bootctl status` or the EFI variables, and the reviewer found no `sbctl`/`mokutil` on `PATH`, which suggests Secure Boot is off but does not prove it.
+1. Take the Snapper snapshot of the root filesystem (it covers `/etc`, not `/boot`).
+2. Wait for limine-snapper-sync to finish its rewrite.
+3. Back up twice: `/boot/limine.conf.bak` and a copy outside the ESP (for example under `/root`).
+4. Edit under the lock: source `/usr/lib/limine/limine-mutex` **[V]** (exists), `mutex_lock`, paste the fragment at the top of the global section, `mutex_unlock`.
+5. If step 0 found an enrolled checksum, re-enrol now.
+6. Reboot.
+
+Recovery, also documented there. Main path: boot a live USB, mount the ESP and restore the `.bak`. The boot-time editor is not offered as a recovery path: it is disabled under Secure Boot with an enrolled config, and the fragment's options are global rather than part of an entry, so it is **[U]** whether the editor could remove them at all. The fragment's options are cosmetic, so outside the enrolled-checksum case a bad value is expected to cost colours, not bootability; **[U]** how Limine treats a malformed colour value.
+
+### Shared
+
+**Alacritty (WSL host)** — output `system-windows/alacritty/directorate-sodium.toml`, not stowed (user decision E). Manual install per `system-windows/INSTALL.md`: copy to `%APPDATA%\alacritty\` and import it from `alacritty.toml`. Docs: https://alacritty.org/config-alacritty.html
+
+| Role | Key |
+|---|---|
+| `bg` / `fg` | `[colors.primary] background` / `foreground` |
+| `frontier` / `bg` | `[colors.cursor] cursor` / `text` |
+| `selection` / `fg` | `[colors.selection] background` / `text` |
+| ANSI 0–7 | `[colors.normal] black … white` |
+| ANSI 8–15 | `[colors.bright] black … white` |
+
+**[U]** the format for the user's Windows Alacritty version. `import` moved under `[general]` in 0.14; before that it was top-level. Verify with `alacritty --version` on Windows; `INSTALL.md` shows both forms.
+
+**Ghostty** (Arch target since round 1; listed here with the other terminals) — output `ghostty/.config/ghostty/themes/directorate-sodium`; hand-added `theme = directorate-sodium`. Docs: https://ghostty.org/docs/config/reference, https://ghostty.org/docs/features/theme
+
+| Role | Key |
+|---|---|
+| `bg` / `fg` | `background` / `foreground` |
+| `frontier` / `bg` | `cursor-color` / `cursor-text` |
+| `selection` / `fg` | `selection-background` / `selection-foreground` |
+| ANSI 0–15 | `palette = N=#rrggbb` |
+| `line` | `split-divider-color` |
+
+**Starship** — output `starship/.config/starship.toml`, rendered whole with a `[palettes.directorate]` table. Docs: https://starship.rs/config/#style-strings, https://starship.rs/advanced-config/
+
+Layout (Architect decision, R2-5): flat, two lines. Line 1 holds location and git on the left, duration and time on the right; line 2 holds the input symbol.
+
+```
+~/dotfiles/theme   main +2 !1 ············ took 3s  14:32
+❯ █
+```
+
+| Role | Module |
+|---|---|
+| `accent_primary`, bold | `directory` (`truncation_length = 3`, `truncate_to_repo = true`, as now) |
+| `fg_dim` | `git_branch`; `git_status` ahead/behind |
+| `route` | `git_status.staged`; `character.success_symbol` (`❯`) |
+| `warn` | `git_status.modified` |
+| `fg_muted` | `git_status.untracked`; language modules (`nodejs`, `rust`); `cmd_duration` ("took …"); `time` (no heart) |
+| `error` | `git_status.conflicted`; `character.error_symbol` (`❯`) |
+| `line` | `fill` with `·` (decorative, 1.46:1 on `bg` by design) |
+
+- `$cmd_duration` is added to `format`. Today it is configured but absent from `format` **[V]**, so it never shows.
+- No `frontier` in the prompt: nothing in a printed prompt is "active now"; the terminal cursor after `❯` carries it. `.zshrc` has no `bindkey -v` **[V]**, so `vimcmd_symbol` is not set.
+- Every text role here is at least 3.57:1 on `bg`.
+- Per-status colours in `git_status` need each status given its own styled format string inside `format`; **[U]** the exact form, verified with `starship explain` and a render to scratch in M3.
+
+**tmux** (new target, Architect decision, R2-4) — output `tmux/.tmux-theme.conf`; hand-added `source-file -q ~/.tmux-theme.conf` in `.tmux.conf`, replacing the hard-coded colour lines there (`.tmux.conf:53–62`). Path choice: beside `.tmux.conf` in the existing package, so no new directory under `~/.config`; it needs one `stow -R tmux`. Docs: `man tmux` (STYLES, `pane-active-border-style`, `status-style`, `mode-style`, `message-style`).
+
+| Role | Option |
+|---|---|
+| `frontier` | `pane-active-border-style fg`; `window-status-current-style fg` (same meaning as Waybar's focused workspace) |
+| `line` | `pane-border-style fg` |
+| `bg_alt` / `fg_dim` | `status-style bg` / `fg` |
+| `fg_muted` | `window-status-style fg` (other windows) |
+| `selection` / `fg` | `mode-style bg` / `fg` (copy-mode selection) |
+| `surface` / `fg` | `message-style bg` / `fg` |
+
+Hex colours need RGB passthrough; without it tmux approximates to the 256-colour cube, which can shift `frontier`. `.tmux.conf` sets RGB only for `xterm-256color`; the template does not touch terminal overrides (risk 4). Reload: `tmux source-file ~/.tmux.conf`, only when a server is running.
+
+**fzf** — output `fzf/.config/fzf/theme.zsh`, which exports `FZF_DEFAULT_OPTS` with `--color=…`; hand-added `source` line in `.zshrc`. Docs: `man fzf` (`--color`).
+
+Changed in round 1 (R1-8): `FZF_DEFAULT_OPTS_FILE` only exists in newer fzf, and the WSL version is unknown. The exported variable works on every version. Colour keys are limited to the long-standing set in the table; `separator` is dropped.
+
+| Role | `--color` key |
+|---|---|
+| `fg_dim` / `bg` | `fg` / `bg` |
+| `fg` / `selection` | `fg+` / `bg+` |
+| `route` | `hl`, `prompt`, `marker` |
+| `frontier` | `hl+`, `pointer` |
+| `fg_muted` | `info`, `header` |
+| `line` | `border` |
+| `visited` | `spinner` |
+
+**bat** — output `bat/.config/bat/themes/directorate-sodium.tmTheme` and `bat/.config/bat/config`. Docs: https://github.com/sharkdp/bat#adding-new-themes
+
+| Role | tmTheme scope |
+|---|---|
+| `syntax_keyword` | `keyword`, `storage` |
+| `syntax_function` | `entity.name.function`, `support.function` |
+| `syntax_string` | `string` |
+| `syntax_type` | `entity.name.type`, `support.type`, `meta.decorator` |
+| `syntax_number` | `constant.numeric`, `constant.language` |
+| `syntax_comment` (italic) | `comment` |
+| `bg`, `fg`, `selection`, `surface` | global settings (background, foreground, selection, lineHighlight) |
+
+Needs `bat cache --build` after a change (writes under `~/.cache`). On Ubuntu the binary is `batcat`; the config directory is the same, so only the cache command differs, and `README.md` gives both.
+
+**delta** — output `git/.config/git/delta-theme`; hand-added include in `git/.gitconfig`. Docs: https://dandavison.github.io/delta/
+
+| Role | Key |
+|---|---|
+| bat theme | `syntax-theme` |
+| `error` mixed into `bg` | `minus-style` background; stronger mix for `minus-emph-style` |
+| `ok` mixed into `bg` | `plus-style` background; stronger mix for `plus-emph-style` |
+| `fg_muted` | `hunk-header-style`, `line-numbers-zero-style` |
+| `accent_primary` | `file-style` |
+| `line` | `file-decoration-style`, `hunk-header-decoration-style` |
+
+The file name must not end in `.gitconfig`: `.gitignore` excludes `**/.config/git/*.gitconfig`. Not installed here, so **[U]** end to end.
+
+The rendered file defines a named delta feature (`[delta "directorate-sodium"]`) and nothing else. The tracked `.gitconfig` only includes it; it does **not** set `core.pager = delta` (R1-8), because delta is missing here and unknown on WSL. Enabling delta (`core.pager`, `delta.features`) goes in the untracked `local.gitconfig` on machines that have it.
+
+**WSL (Architect decision, R2-7).** Render on Arch; outputs reach WSL through git. No version table up front. Shared templates use only long-standing options. The Architect opens each shared app once after the first pull on WSL; versions are recorded in `SPEC.md` only if something breaks.
+
+**Yazi** — output `yazi/.config/yazi/flavors/directorate-sodium.yazi/flavor.toml` and `yazi/.config/yazi/theme.toml`. Docs: https://yazi-rs.github.io/docs/flavors/overview, https://yazi-rs.github.io/docs/configuration/theme
+
+| Role | Key |
+|---|---|
+| `accent_primary` | `[mgr] cwd` |
+| `selection` | `[mgr] hovered` background |
+| `route` | selected marker; `find_keyword` (all find matches) |
+| `ok` / `error` | copied / cut markers |
+| `frontier` | `find_position` (the current match position), `[mode] normal_main` background |
+| `line` | `border_style` |
+| `bg_alt`, `fg_dim` | `[status]` |
+
+**[U]** exact key names in 26.9.1 (they have been renamed across releases). Verify against the preset `theme.toml` for the installed version.
+
+### Decision / Tradeoffs
+
+- **Include file vs whole-file template.** An include keeps hand-written config hand-written and the generated file small. Used wherever the app supports it; mako and Starship are rendered whole.
+- **bat: real tmTheme vs `--theme=ansi`.** `ansi` needs no template but collapses the syntax roles into ANSI slots. Chosen: tmTheme, shared by delta and Yazi previews.
+- **tuigreet via VT palette vs leaving the VT alone.** Kernel parameters also recolour every other VT. Chosen: render the parameter string; installing it is optional.
+
+## 4. Neovim (deliverable 4)
+
+Output: `nvim/.config/nvim/lua/theme/palette.lua`, a table with `roles`, `ansi` and `catppuccin`.
+
+### Interim: catppuccin `color_overrides.mocha`
+
+Docs: https://github.com/catppuccin/nvim#overwriting-colors
+
+Grey ramp, interpolated in CIE Lab:
+
+| Slot | Source |
+|---|---|
+| `crust` | `bg_alt` |
+| `mantle` | mix(`bg_alt`, `bg`, 0.5) |
+| `base` | `bg` |
+| `surface0` | `surface` |
+| `surface1` | `line` |
+| `surface2` | mix(`line`, `fg_muted`, 0.5) |
+| `overlay0` | `fg_muted` |
+| `overlay1` | mix(`fg_muted`, `fg_dim`, 1/3) |
+| `overlay2` | mix(`fg_muted`, `fg_dim`, 2/3) |
+| `subtext0` | `fg_dim` |
+| `subtext1` | mix(`fg_dim`, `fg`, 0.5) |
+| `text` | `fg` |
+
+Hue slots:
+
+| Slot | Role |
+|---|---|
+| `mauve`, `lavender` | `accent_primary` |
+| `blue` | `syntax_function` |
+| `sapphire`, `sky` | `syntax_type` |
+| `teal` | `hint` |
+| `green` | `ok` |
+| `yellow` | `warn` |
+| `red` | `error` |
+| `maroon` | `fg_dim` |
+| `peach` | `syntax_number` |
+| `pink` | ANSI mauve |
+| `rosewater`, `flamingo` | `accent_secondary` |
+
+No slot receives `frontier`: catppuccin spreads its hues over decoration, which would break rule 1. `frontier` enters only through `custom_highlights`:
+
+| Group | Value |
+|---|---|
+| `CursorLineNr`, `Cursor` | `frontier` |
+| `CurSearch`, `IncSearch` | `bg` on `frontier` |
+| `Search` | `bg` on `route` |
+| `Visual` | background `selection` |
+| `CursorLine` | background `surface` |
+| `String`, `@string` | `syntax_string` |
+| `Type`, `@type`, `@attribute`, `@function.builtin` | `syntax_type` |
+| `Keyword`, `@keyword.*` | `syntax_keyword` |
+| `Number`, `Boolean`, `@constant.builtin` | `syntax_number` |
+| `Comment` | `syntax_comment`, italic |
+| `DiffAdd` / `DiffChange` / `DiffDelete` | `ok` / `info` / `error` (tinted backgrounds) |
+| `GitSignsStaged*` | `route` |
+| `Diagnostic{Error,Warn,Info,Hint}` | status roles |
+
+The lualine mode block gets a small theme override so every mode's `a` section is `bg` on `frontier`.
+
+Hand edits: `lua/plugins/colorscheme.lua` (overrides), a `ThemeReload` user command, and the lualine override.
+
+### Long term: hand-written colourscheme
+
+`nvim/.config/nvim/colors/directorate.lua` calling `lua/directorate/`, one function per layer:
+
+1. Editor UI: `Normal`, floats, `Pmenu`, `StatusLine`, `WinSeparator`, `LineNr`, folds, messages.
+2. Vim syntax groups, the base that everything links to.
+3. Treesitter `@*` captures, mostly links to layer 2.
+4. LSP semantic tokens `@lsp.type.*` and `@lsp.mod.*`: linked to Treesitter, with few overrides (`readonly`, `deprecated`).
+5. Diagnostics: text, virtual text, underlines, signs.
+6. Plugins shipped by LazyVim: gitsigns, bufferline, lualine, snacks, which-key, blink/cmp, neo-tree, mini, noice, flash.
+
+Built only after the interim has settled the role mapping. Not part of the milestones below beyond a placeholder.
+
+### Decision / Tradeoffs
+
+- **Pin syntax groups in `custom_highlights` vs rely on slot mapping.** Catppuccin uses `yellow` for both types and warnings and `green` for both strings and "ok", so slots alone cannot satisfy rule 3. Chosen: pin.
+- **Lab interpolation vs OKLab.** OKLab is slightly more even for dark ramps, but Lab is already needed for ΔE. Chosen: Lab, one colour space.
+
+## 5. Render and reload (deliverable 5)
+
+| App | Reload | Status |
+|---|---|---|
+| niri | automatic on config change; fallback `niri msg action load-config-file` | **[U]** that included files are watched |
+| Waybar | `pkill -USR2 waybar` | **[V]** `man 5 waybar`: `on-sigusr2` defaults to reload |
+| mako | `makoctl reload` | **[V]** per reviewer (`makoctl reload` exists) |
+| Ghostty | `pkill -USR2 -x ghostty` | The signal is handled: the Architect sent `kill -USR2` to a throwaway instance and the window survived and worked normally. **[U]** that it actually reloads the config rather than being ignored (the man page documents only the `reload_config` action). The Architect verifies in M7: change a colour, send the signal, look. If it does not reload, the registry entry goes back to none and the `reload_config` keybind is the documented path |
+| tmux | `tmux source-file ~/.tmux.conf`, skipped when no server is running | **[U]**; standard tmux command |
+| Neovim | per socket in `$XDG_RUNTIME_DIR/nvim.*`: `nvim --server S --remote-send '<Cmd>ThemeReload<CR>'` | **[U]** |
+| bat, delta | `bat cache --build` | writes outside the repo |
+| fuzzel, fzf, Starship | none: read on next launch or prompt | |
+| Yazi | restart | |
+| tuigreet, Limine | manual sudo install, see `system-arch/INSTALL.md` | |
+
+Keybind (`Mod+Shift+T` is not bound in the current `config.kdl` **[V]**; `spawn-sh` is available **[V]**):
+
+```kdl
+Mod+Shift+T hotkey-overlay-title="Theme: render + reload" { spawn-sh "cd ~/dotfiles && python3 -m theme render --reload"; }
+```
+
+On a validation failure the command renders nothing and sends `notify-send` with the first finding.
+
+The implementer never runs `--reload`; the brief reserves reloading running apps for the user.
+
+### Decision / Tradeoffs
+
+- **Reload only changed targets vs all.** Reloading everything is simpler but flashes Waybar and Ghostty on every keypress. Chosen: changed only.
+- **Keybind runs the module from the repo vs an installed script on `PATH`.** A script would need a new Stow package for one file. Chosen: `cd ~/dotfiles && python3 -m theme`; the README already fixes the clone path.
+
+## 6. Risks and open questions (deliverable 6)
+
+### Risks
+
+1. **Render is live.** Folded symlinks mean a bad template can break the running niri or Waybar config. Mitigation: `--output-root` to scratch, `niri validate`, `--dry-run` diff before any real render.
+2. **Catppuccin drift.** Plugin updates can add groups that pick up a mapped hue. This is why the interim is interim.
+3. **Unverified formats.** Every **[U]** above is checked in the milestone that implements it; a failed check becomes a deviation entry, not a silent change.
+4. **WSL.** Nothing can be tested there from this machine. Truecolor through tmux: `.tmux.conf` adds RGB only for `xterm-256color`, while `env-wsl` sets `TERM=tmux-256color`. The WSL terminal is Alacritty on the Windows side (D11, D13). The tmux target makes this risk concrete: without RGB, `frontier` in tmux is a 256-colour approximation.
+5. **Fonts.** JetBrainsMono Nerd Font is assumed. Waybar's stylesheet names FontAwesome and Roboto. The Linux VT has no Nerd glyphs for tuigreet. Limine uses its built-in bitmap font unless `term_font` is set.
+6. **bat cache** lives outside the repo, so a fresh machine needs `bat cache --build` once.
+
+### Open questions (need the user's decision)
+
+Closed in round 1 (relayed decisions; see section 9): palette nudges, ANSI 8, Ghostty and the WSL terminal, Waybar scope, commits.
+
+Closed in round 2 (Architect): tmux added, swaylock deferred; Starship flat two-line prompt; greetd keeps the `--theme` fragment; stale-output check adopted (Arch only); no WSL version table; Ghostty signal test done.
+
+Still open, none blocking M0–M2:
+
+1. Secure Boot state and Limine config enrolment on this machine (`bootctl status`), needed before the Limine fragment is installed (M6 documents it; the Architect checks).
+2. The Windows Alacritty version, which decides the `import` form in `system-windows/INSTALL.md`. Both forms are documented, so this only matters at install time.
+3. Whether Ghostty's SIGUSR2 reloads the config (checked by the Architect in M7).
+
+## 7. Milestones
+
+The implementer does not commit (user decision A/F; D10). After each milestone the implementer stops and reports: the list of files created or changed, the check output, the stow commands any new files need, and a suggested commit message. The reviewer reviews the working tree. The user commits when they choose. A Blocker finding stops the next milestone until resolved or overruled by the user.
+
+| # | Content | Check |
+|---|---|---|
+| M0 | `theme/SPEC.md` (rules, role semantics incl. niri `visited`, thresholds, maths constants), `CLAUDE.md` (fast and full check, the latter including `render --check` once M2 exists), `pyproject.toml`, `packages/*.txt`, README stow one-liners | docs only |
+| M1 | `palette.toml` (with the decided values and `[validation]` rules), `palette.py`, `colour.py`, `validate.py`, tests, `validate` CLI | `ruff`, `unittest`, `python -m theme validate` |
+| M2 | `derive.py`, `render.py`, `targets.toml`, `render`/`list` CLI with `--dry-run`, `--check` and `--output-root`; unused-role report; idempotence and registry tests; Ghostty and Alacritty as the first targets | render to scratch, diff |
+| M3 | Shared CLI targets: Starship, tmux, fzf, bat, delta, Yazi; `.zshrc` source line, `.gitconfig` include, `.tmux.conf` source line | render to scratch; `starship`, `bat`, `yazi` parse checks; `tmux -f <scratch> start-server` syntax check on a private socket |
+| M4 | Neovim: `palette.lua`, catppuccin interim, lualine override, `ThemeReload` | headless `nvim` load |
+| M5 | Arch desktop: niri, Waybar (incl. the one-line `modules-left` change), mako, fuzzel | `niri validate` on a scratch copy |
+| M6 | `system-arch/`: Limine fragment, tuigreet theme, VT parameters, `INSTALL.md`; `system-windows/INSTALL.md` | format check against `CONFIG.md` |
+| M7 | `reload.py`, `--reload`, niri keybind | dry run only; reload is run by the user |
+| M8 | (later, separate approval) hand-written Neovim colourscheme | |
+
+## 8. Deviations from brief
+
+| ID | Brief says | Plan does | Justification |
+|---|---|---|---|
+| D1 | `string.Template` for templates | a `string.Template` subclass with `delimiter = "@@"` | `$` is pervasive in Starship, shell and fzf files; still stdlib, still `string.Template` |
+| D2 | validation rules as listed | adds required rules: `number`/`frontier`, `fg_muted` on `surface`, all status × path pairs, all ANSI slots vs `frontier`; advisory: `type`/`info`, `fg_muted` on `selection` | user decision D; R1-5 encodes design rules 3 and 5 instead of leaving them to convention |
+| D3 | `number = "#d99a6c"`, `fg_muted`/`comment = "#566b63"` | `number = "#cfa07e"`, `fg_muted`/`comment = "#5a7068"` | user decision D, after the nudges were reported (ΔE 10.8 to `frontier`; 2.94:1 on `surface`) |
+| D4 | ANSI 8 = `fg_muted` | Lab midpoint of `fg_muted` and `fg_dim` (`#748b82`, 5.20:1 on `bg`) | user decision D; bright black carries real content in many CLI tools |
+| D5 | ANSI list has no 13 | 13 = lighter mauve; 5 = `#b294bb` | 13 is missing from the brief; mauve has 7.1:1 on `bg`, ΔE ≥ 26 from `info`, `error`, `fg` |
+| D6 | Limine and tuigreet "configs" rendered into the repo | fragments in `system-arch/`, not whole files, and not in a Stow package | `limine.conf` is rewritten by `limine-snapper-sync`; neither real file is readable from the sandbox |
+| D7 | `frontier` marks what is active in every app | tuigreet has no `frontier` | the VT has 16 slots and rule 5 keeps `frontier` out of ANSI |
+| D8 | Waybar: `route` connectors between visited nodes | CSS border approximation | Waybar has no connector primitive |
+| D9 | no tests mentioned | stdlib `unittest` for colour maths | a wrong ΔE silently invalidates validation |
+| D10 | addendum: one commit per milestone by the implementer, commit range reported | the implementer never commits; each milestone ends with a file list and a suggested commit message; the reviewer reviews the working tree; the user commits when they choose | user decision A/F. Also: the user's global instructions reserve commits for the user, and `git` fails in the implementer's sandbox (`.gitconfig:10` includes the unreadable `local.gitconfig`) |
+| D11 | Ghostty is shared (Arch + WSL) | Ghostty is an Arch target | user decision E: WSL does not run Ghostty |
+| D12 | rendering into Stow packages "is fine; deploying is my step" | adds `--output-root`; first renders go to scratch | on this machine rendering into a folded package is deploying |
+| D13 | targets as listed | adds an Alacritty colour file for the WSL host in `system-windows/`, outside Stow | user decision E: the WSL terminal needs the same ANSI palette |
+| D14 | Arch-only packages "not stowed on WSL" (mechanism open) | `packages/{shared,arch,wsl}.txt` and a registry test | user decision E |
+| D15 | Waybar workspaces: three states | adds `.active` (visible on another output) = `visited`; config change limited to one module name | user decisions B and C; consistent with niri's inactive focus ring |
+| D16 | Ghostty in "reload the affected apps" | closed in round 2: reload is `pkill -USR2 -x ghostty`, as the brief intends | the Architect's test showed the signal is handled; whether it reloads is checked in M7, with "none" as the fallback |
+| D18 | targets as listed | adds tmux (shared); swaylock deferred | Architect decision; `.tmux.conf` hard-codes `brightgreen` for the active pane, which rule 1 assigns to `frontier` |
+| D19 | Starship listed as a colour target | the prompt layout changes too: flat, two lines, `$cmd_duration` shown, heart dropped | Architect decision, R2-5 |
+| D20 | CLI: render all, render one, validate only, dry run | adds `render --check` to the CLI and the full check | Architect decision, R2-6 |
+| D21 | WSL as a verified shared subset | no verification before the work; long-standing options only, versions recorded on failure | Architect decision, R2-7 |
+| D17 | delta themed | theme rendered as a named feature; `core.pager` not set in the tracked config | R1-8: delta is not installed on Arch and unknown on WSL |
+
+## 9. Response to review
+
+### Round 1
+
+Source: relayed message (no `theme/REVIEW.md` on disk at the time). Verdict: Approve with feedback. The findings were numbered 1–9 without severity labels beyond HIGH/MED/Low; they are answered here as R1-1 … R1-9 and R1-L1.
+
+#### Relayed user decisions (confirmed by the user directly on 2026-12-08)
+
+| Key | Decision | Where in this plan |
+|---|---|---|
+| Scope | on-demand generator, not a live system | header |
+| A/F | outputs committed; user commits manually; milestones end with file list + suggested message | §7, D10 |
+| B | niri: ring only, border off; active = `frontier`, inactive = `visited`, urgent = `error` | §3 niri, D15 |
+| C | Waybar: swap `sway/workspaces` for `niri/workspaces` only | §3 Waybar |
+| D | `number = #cfa07e`, `fg_muted = #5a7068`, two new required rules, ANSI 8 midpoint | §0, §2, D2–D4 |
+| E | `packages/*.txt`, one-liner, registry test; Ghostty → Arch; Alacritty for WSL | §1, §3, D11, D13, D14 |
+
+#### Findings
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R1-1 | High | Fixed (§5, D16) | `ghostty.5` searched for `usr2`/`sigusr2`: no hit; only the `reload_config` action is documented. Not tested on a live instance (the implementer does not start or signal apps) | Ghostty `reload` is none. Signal reload only after the throwaway-instance test; open question 6 |
+| R1-2 | High | Fixed (§3 Waybar, D15) | `waybar-niri-workspaces.5` lists `focused`, `active`, `urgent`, `empty` (and `current_output`); `config.jsonc:10` is `"sway/workspaces"`, `:53` defines `niri/workspaces` | Class mapping adopted, with selector order so `.focused` beats `.active` |
+| R1-3 | Medium | Fixed (§3 Yazi), key names still [U] | Could not check: the package ships no preset `theme.toml` (`/usr/share/doc/yazi` has only a README) | `find_keyword` = `route`, `find_position` = `frontier`. Key names verified against the upstream preset for 26.9.1 in M3 |
+| R1-4 | Medium | Fixed (§1 "What is live after a render") | `~/.config/git` is a real directory; `~/.config/{bat,fzf,yazi}` do not exist; `mako` and `fuzzel` are folded symlinks | Stow steps listed per package and required in each milestone report |
+| R1-5 | Medium | Fixed (§0, §2, tests) | Recomputed all 15 status × path pairs: lowest `hint`/`route` 19.7, matching the reviewer. All 16 ANSI slots vs `frontier`: lowest ANSI 9 at 20.5 | Both are required rules in the validator, not only tests |
+| R1-6 | Medium | Fixed (§2 Tests) | None needed; the scratch script already uses 0.04045 and 2.4 | 34 pairs to 4 dp, constants in `SPEC.md`, `#767676` on white = 4.54 as the oracle |
+| R1-7 | Medium | Fixed (§3 Limine) | `/etc/default/limine`: `ESP_PATH="/boot"`; limine-snapper-sync README states the FAT32 requirement (line 144) and the `limine-mutex` library (line 192); `/usr/lib/limine/limine-mutex` exists; `CONFIG.md:245` gives `TTRRGGBB` | Install order, double backup, mutex and recovery adopted; `00` prefix stated |
+| R1-8 | Medium | Adapted (§3 fzf, bat, delta; D17) | `delta` is missing here. The fzf version that introduced `FZF_DEFAULT_OPTS_FILE` was not checked | Instead of pinning to an unknown WSL version, fzf switches to the version-independent `FZF_DEFAULT_OPTS` export. No `core.pager`. Version table in `SPEC.md`; open question 5 |
+| R1-9 | Medium | Fixed (§1, §2) | `grid` appears in no mapping table in §3–§4 | Unused-role report (advisory), no timestamp, sorted iteration, idempotence test |
+| R1-L1 | Low | Fixed (§3 Starship) | `zsh/.zshrc` has no `bindkey` line | `vimcmd_symbol` removed; no `frontier` in the prompt |
+
+One correction to a relayed figure: ANSI 8 at the midpoint is 5.20:1 on `bg`, not about 4.7:1, because `fg_muted` itself was raised. The midpoint rule is kept.
+
+Open, per the reviewer: the stale-output check is proposed in §2 and not scheduled in any milestone until the user decides. (Closed in round 2: adopted.)
+
+### Round 2
+
+Source: relayed message, split into "From the Architect" and "From the Claude Code reviewer". Verdict: Approve with feedback. The six round 1 decisions were also confirmed to the implementer by the Architect directly.
+
+#### From the Architect
+
+| Decision | Where in this plan |
+|---|---|
+| Waybar: `.active` gets a `visited` underline; occupied keeps `visited` text | §3 Waybar |
+| tmux added as a target; swaylock deferred | §3 tmux, M3, D18 |
+| Starship: flat two-line prompt; `❯` on line 2; pwd and git on line 1; time and duration kept; no heart | §3 Starship, D19 |
+| greetd: keep the `--theme` fragment | §3 tuigreet (unchanged), D6 |
+| Stale-output check adopted, Arch only | §2, M2, D20 |
+| WSL: render on Arch, no version table up front | §3, D21 |
+| Ghostty: SIGUSR2 on a throwaway instance left the window working | §5, D16 |
+| The addendum is appended to `theme/BRIEF.md` by the Architect; editing `PLAN.md` for review rounds is authorised | header |
+
+#### From the Claude Code reviewer
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R2-1 | Medium | Fixed (§3 Waybar) | `waybar-niri-workspaces.5`: `all-outputs` default `false` | Occupied = `visited` text; `.active` = `visited` underline; `.focused` = `frontier`, overriding both |
+| R2-2 | Medium | Fixed (§3 Limine) | `limine/USAGE.md:36–48`: checksum mismatch panics, editor disabled, both only with Secure Boot active and a checksum enrolled; `FAQ.md` not re-read for the `enroll-config` steps. This machine's Secure Boot state could not be read from the sandbox (`bootctl status` and the EFI variables are not accessible) | Step 0 added, re-enrol step added, live USB is the main recovery, the editor is no longer offered. Machine state is open question 1 |
+| R2-3 | — | Fixed (§5, D16) | None beyond the Architect's reported test; not repeated | `pkill -USR2 -x ghostty`; reload effect verified by the Architect in M7, fallback none |
+| R2-4 | — | Fixed (§3 tmux, §1, §5, M3) | `.tmux.conf:53–62` holds the colour lines (`:54` is `brightgreen`); `~/.tmux.conf` is a file symlink and `~/.config/tmux` does not exist | Mapping adopted, plus `window-status-style` = `fg_muted` for the other windows. Path `tmux/.tmux-theme.conf`, so no new `~/.config` directory; one `stow -R tmux` |
+| R2-5 | — | Fixed (§3 Starship, D19) | `starship.toml`: `[cmd_duration]` is configured and `$cmd_duration` is absent from `format` | Layout and mapping adopted as proposed. The per-status `git_status` styling form is [U] until M3 |
+| R2-6 | — | Fixed (§2, M0, M2, D20) | — | `--check` built in M2 and in the full check |
+| R2-7 | — | Fixed (§3, M0, D21) | — | Version table dropped from M0 and `SPEC.md` |
+| R2-L1 | Low | Fixed | PLAN lines cited | fuzzel `include=` marked [V]; §0 folded list now matches §1; risk 4 names Alacritty |
