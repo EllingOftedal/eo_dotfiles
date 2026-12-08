@@ -33,6 +33,11 @@ template = "fzf-theme.zsh"
 output = "fzf/.config/fzf/theme.zsh"
 environment = "shared"
 
+[nvim]
+template = "nvim-palette.lua"
+output = "nvim/.config/nvim/lua/theme/palette.lua"
+environment = "shared"
+
 [starship]
 template = "starship.toml"
 output = "starship/.config/starship.toml"

@@ -1,0 +1,164 @@
+-- Directorate theme glue for the catppuccin interim.
+--
+-- Colours come from lua/theme/palette.lua, which is generated from theme/palette.toml in the
+-- dotfiles repo. This file is hand-written: it maps roles to highlight groups.
+-- Design rules: theme/SPEC.md. The short version:
+--   frontier = active right now (cursor line number, current search match, mode block)
+--   route    = committed/chosen (other search matches, staged changes)
+--   visited  = seen, not active
+-- frontier must never be used for syntax or decoration.
+
+local M = {}
+
+local function palette()
+  return require("theme.palette")
+end
+
+--- Highlight groups pinned by role, in catppuccin's `custom_highlights` format
+--- (`style = { "bold" }` rather than `bold = true`).
+function M.highlights()
+  local p = palette()
+  local r, diff = p.roles, p.diff
+
+  local groups = {
+    -- Active now: frontier.
+    CursorLineNr = { fg = r.frontier, style = { "bold" } },
+    Cursor = { fg = r.bg, bg = r.frontier },
+    CurSearch = { fg = r.bg, bg = r.frontier },
+    IncSearch = { fg = r.bg, bg = r.frontier },
+
+    -- Committed/chosen: route.
+    Search = { fg = r.bg, bg = r.route },
+    Substitute = { fg = r.bg, bg = r.route },
+    MatchParen = { fg = r.route, style = { "bold" } },
+
+    -- Editor surfaces.
+    Visual = { bg = r.selection },
+    VisualNOS = { bg = r.selection },
+    CursorLine = { bg = r.surface },
+    LineNr = { fg = r.fg_muted },
+    WinSeparator = { fg = r.line },
+    FloatBorder = { fg = r.line },
+    Pmenu = { fg = r.fg, bg = r.surface },
+    PmenuSel = { fg = r.fg, bg = r.selection },
+    Title = { fg = r.accent_primary, style = { "bold" } },
+
+    -- Syntax: five hues, pinned because catppuccin shares yellow between types and
+    -- warnings and green between strings and "ok".
+    Comment = { fg = r.syntax_comment, style = { "italic" } },
+    String = { fg = r.syntax_string },
+    Character = { fg = r.syntax_string },
+    Keyword = { fg = r.syntax_keyword },
+    Statement = { fg = r.syntax_keyword },
+    Conditional = { fg = r.syntax_keyword },
+    Repeat = { fg = r.syntax_keyword },
+    Exception = { fg = r.syntax_keyword },
+    Include = { fg = r.syntax_keyword },
+    Function = { fg = r.syntax_function },
+    Type = { fg = r.syntax_type },
+    StorageClass = { fg = r.syntax_type },
+    Structure = { fg = r.syntax_type },
+    Number = { fg = r.syntax_number },
+    Float = { fg = r.syntax_number },
+    Boolean = { fg = r.syntax_number },
+    Constant = { fg = r.syntax_number },
+    Identifier = { fg = r.fg },
+    Operator = { fg = r.fg_dim },
+
+    ["@string"] = { fg = r.syntax_string },
+    ["@type"] = { fg = r.syntax_type },
+    ["@type.builtin"] = { fg = r.syntax_type },
+    ["@attribute"] = { fg = r.syntax_type },
+    ["@function.builtin"] = { fg = r.syntax_type },
+    ["@constructor"] = { fg = r.syntax_type },
+    ["@constant.builtin"] = { fg = r.syntax_number },
+    ["@variable"] = { fg = r.fg },
+    ["@variable.member"] = { fg = r.fg },
+    ["@property"] = { fg = r.fg },
+    ["@variable.parameter"] = { fg = r.fg_dim },
+    ["@module"] = { fg = r.fg_dim },
+    ["@operator"] = { fg = r.fg_dim },
+
+    -- Diff: added = ok, changed = info, removed = error.
+    DiffAdd = { bg = diff.added },
+    DiffChange = { bg = diff.changed },
+    DiffText = { bg = diff.changed_strong },
+    DiffDelete = { fg = r.error, bg = diff.removed },
+    Added = { fg = r.ok },
+    Changed = { fg = r.info },
+    Removed = { fg = r.error },
+    GitSignsAdd = { fg = r.ok },
+    GitSignsChange = { fg = r.info },
+    GitSignsDelete = { fg = r.error },
+  }
+
+  -- Git staged = route (committed to the index).
+  for _, kind in ipairs({ "Add", "Change", "Delete", "Changedelete", "Topdelete", "Untracked" }) do
+    groups["GitSignsStaged" .. kind] = { fg = r.route }
+  end
+
+  -- Diagnostics use the status roles in every form they take.
+  local severities = { Error = r.error, Warn = r.warn, Info = r.info, Hint = r.hint, Ok = r.ok }
+  for severity, colour in pairs(severities) do
+    groups["Diagnostic" .. severity] = { fg = colour }
+    groups["DiagnosticSign" .. severity] = { fg = colour }
+    groups["DiagnosticFloating" .. severity] = { fg = colour }
+    groups["DiagnosticVirtualText" .. severity] = { fg = colour }
+    groups["DiagnosticUnderline" .. severity] = { sp = colour, style = { "undercurl" } }
+  end
+
+  return groups
+end
+
+--- Options for `require("catppuccin").setup()`.
+--- `custom_highlights` is a table, not a function, so catppuccin's compile cache sees every
+--- colour value and recompiles when the palette changes.
+function M.catppuccin_opts()
+  return {
+    flavour = "mocha",
+    term_colors = false, -- set from the palette in M.set_terminal_colours()
+    color_overrides = { mocha = vim.deepcopy(palette().catppuccin) },
+    custom_highlights = M.highlights(),
+  }
+end
+
+-- lualine keeps a reference to this table, so M.reload() updates it in place.
+local lualine_theme = {}
+
+--- A lualine theme built from the roles. The mode block is frontier in every mode: it is
+--- the mode indicator, which is "active now" by definition.
+function M.lualine_theme()
+  local r = palette().roles
+  local mode_block = { fg = r.bg, bg = r.frontier, gui = "bold" }
+  local active = {
+    a = mode_block,
+    b = { fg = r.fg_dim, bg = r.surface },
+    c = { fg = r.fg_dim, bg = r.bg_alt },
+  }
+  for _, mode in ipairs({ "normal", "insert", "visual", "replace", "command", "terminal" }) do
+    lualine_theme[mode] = active
+  end
+  lualine_theme.inactive = {
+    a = { fg = r.fg_muted, bg = r.bg_alt },
+    b = { fg = r.fg_muted, bg = r.bg_alt },
+    c = { fg = r.fg_muted, bg = r.bg_alt },
+  }
+  return lualine_theme
+end
+
+--- Terminal buffers use the same 16 colours as the terminal emulator.
+function M.set_terminal_colours()
+  for index, colour in ipairs(palette().ansi) do
+    vim.g["terminal_color_" .. (index - 1)] = colour
+  end
+end
+
+--- Re-read the generated palette and re-apply everything. Bound to `:ThemeReload`.
+function M.reload()
+  package.loaded["theme.palette"] = nil
+  M.lualine_theme()
+  require("catppuccin").setup(M.catppuccin_opts())
+  vim.cmd.colorscheme("catppuccin")
+end
+
+return M

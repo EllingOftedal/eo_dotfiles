@@ -756,3 +756,19 @@ Scope: M2. Verdict: Approve with feedback. The "From the Architect" section was 
 - `git/.gitconfig` is read-only in the implementer's sandbox, so the include line for `delta-theme` is left for the Architect (see the milestone report).
 - tmux-continuum's use of `status-right` could not be checked (`~/.tmux/plugins` is unreadable in the sandbox). The template sets only `*-style` options, so nothing depends on the answer.
 
+### Round 6
+
+Scope: M3. Verdict: Approve. No Medium or High findings. The "From the Architect" section was an unfilled placeholder; the Architect approved starting M4 directly.
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R6-L1 | Low | Needs the Architect's decision | `bat/.config/bat/config` holds only `--theme`; bat's italics default not re-checked | Add `--italic-text=always` to the bat config so comments are italic as `SPEC.md` says? Not applied: the reviewer made it conditional on the Architect agreeing |
+
+### M4 notes (implementer)
+
+- `~/.local/share/nvim/lazy` is unreadable in the implementer's sandbox, so catppuccin, lualine and LazyVim could not be loaded. Verified headlessly with `nvim -u NONE`: the generated `palette.lua` (73 hex values, 26 catppuccin slots, none equal to `frontier`), the `theme` module, and all 89 pinned highlight specs applied through `nvim_set_hl`. [U] until the Architect starts Neovim: the catppuccin option names (`color_overrides`, `custom_highlights` as a table, `term_colors`), the lualine theme table format, and that lualine re-reads its theme table on `ColorScheme`.
+- `custom_highlights` is a table, not a function as section 4 implied. Reason: catppuccin caches compiled highlights keyed on its options; a table exposes every colour value to that key, so a palette change that only moves `frontier` still triggers a recompile. [U] for the same reason as above.
+- More groups are pinned than section 4 listed: operators, parameters and modules (`fg_dim`), variables, members and properties (`fg`), `MatchParen` and `Substitute` (`route`), `Title` (`accent_primary`). Without them catppuccin would colour members like keywords and operators like types.
+- Terminal buffers get the 16 derived colours through `vim.g.terminal_color_*`; catppuccin's own `term_colors` is off.
+- The generated Lua has no column alignment, so a StyLua format-on-save would not change it and make the stale-output check fail.
+

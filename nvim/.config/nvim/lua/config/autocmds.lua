@@ -22,3 +22,17 @@ if vim.fn.has("wsl") == 1 then
     end,
   })
 end
+
+-- Directorate theme: terminal buffers follow the palette, and `:ThemeReload` re-applies it
+-- after `python -m theme render` has rewritten lua/theme/palette.lua.
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("directorate_theme", { clear = true }),
+  callback = function()
+    require("theme").set_terminal_colours()
+  end,
+})
+-- This file loads after the colourscheme has been applied, so set them once now too.
+require("theme").set_terminal_colours()
+vim.api.nvim_create_user_command("ThemeReload", function()
+  require("theme").reload()
+end, { desc = "Re-read the generated palette and re-apply the colourscheme" })
