@@ -1,6 +1,6 @@
 # PLAN: "Directorate terminal, sodium signal" theme pipeline
 
-Status: **draft, revised after review round 2, awaiting approval**. Contract: `theme/BRIEF.md`. Review findings: `theme/REVIEW.md` (reviewer-owned; the implementer never edits it). Round 1 arrived as a relayed message, not as a file; its findings are answered in section 9 as R1-1 … R1-9.
+Status: **draft, approved by the Architect after review round 3 (2026-12-08)**. Contract: `theme/BRIEF.md`. Review findings: `theme/REVIEW.md` (reviewer-owned; the implementer never edits it). Round 1 arrived as a relayed message, not as a file; its findings are answered in section 9 as R1-1 … R1-9.
 
 Scope (user decision, round 1): the renderer is an on-demand config generator from one shared palette. It is not a live or continuous system; the keybind is an iteration tool.
 
@@ -197,8 +197,8 @@ reload       = ["pkill", "-USR2", "waybar"]
 ```
 python -m theme validate
 python -m theme list
-python -m theme render [--target NAME] [--environment arch|shared]
-                       [--dry-run] [--output-root DIR] [--reload] [--allow-failures]
+python -m theme render [--target NAME] [--environment arch|shared|windows]
+                       [--dry-run | --check] [--output-root DIR] [--reload] [--allow-failures]
 ```
 
 - `render` validates first and writes nothing on a failed required rule unless `--allow-failures`.
@@ -406,6 +406,8 @@ Layout (Architect decision, R2-5): flat, two lines. Line 1 holds location and gi
 | `fg_muted` | `window-status-style fg` (other windows) |
 | `selection` / `fg` | `mode-style bg` / `fg` (copy-mode selection) |
 | `surface` / `fg` | `message-style bg` / `fg` |
+
+The template sets only `*-style` options. It does not set `status-left` or `status-right`, which tmux-continuum is believed to hook into (checked when building M3).
 
 Hex colours need RGB passthrough; without it tmux approximates to the 256-colour cube, which can shift `frontier`. `.tmux.conf` sets RGB only for `xterm-256color`; the template does not touch terminal overrides (risk 4). Reload: `tmux source-file ~/.tmux.conf`, only when a server is running.
 
@@ -617,7 +619,7 @@ The implementer does not commit (user decision A/F; D10). After each milestone t
 | M0 | `theme/SPEC.md` (rules, role semantics incl. niri `visited`, thresholds, maths constants), `CLAUDE.md` (fast and full check, the latter including `render --check` once M2 exists), `pyproject.toml`, `packages/*.txt`, README stow one-liners | docs only |
 | M1 | `palette.toml` (with the decided values and `[validation]` rules), `palette.py`, `colour.py`, `validate.py`, tests, `validate` CLI | `ruff`, `unittest`, `python -m theme validate` |
 | M2 | `derive.py`, `render.py`, `targets.toml`, `render`/`list` CLI with `--dry-run`, `--check` and `--output-root`; unused-role report; idempotence and registry tests; Ghostty and Alacritty as the first targets | render to scratch, diff |
-| M3 | Shared CLI targets: Starship, tmux, fzf, bat, delta, Yazi; `.zshrc` source line, `.gitconfig` include, `.tmux.conf` source line | render to scratch; `starship`, `bat`, `yazi` parse checks; `tmux -f <scratch> start-server` syntax check on a private socket |
+| M3 | Shared CLI targets: Starship, tmux, fzf, bat, delta, Yazi; `.zshrc` source line, `.gitconfig` include, `.tmux.conf` source line | render to scratch; `starship`, `bat`, `yazi` parse checks; tmux syntax check on a private socket (`tmux -L <name> -f <scratch> new-session -d`, then `kill-server`), first proven to fail on a deliberately broken scratch theme file |
 | M4 | Neovim: `palette.lua`, catppuccin interim, lualine override, `ThemeReload` | headless `nvim` load |
 | M5 | Arch desktop: niri, Waybar (incl. the one-line `modules-left` change), mako, fuzzel | `niri validate` on a scratch copy |
 | M6 | `system-arch/`: Limine fragment, tuigreet theme, VT parameters, `INSTALL.md`; `system-windows/INSTALL.md` | format check against `CONFIG.md` |
@@ -642,13 +644,13 @@ The implementer does not commit (user decision A/F; D10). After each milestone t
 | D12 | rendering into Stow packages "is fine; deploying is my step" | adds `--output-root`; first renders go to scratch | on this machine rendering into a folded package is deploying |
 | D13 | targets as listed | adds an Alacritty colour file for the WSL host in `system-windows/`, outside Stow | user decision E: the WSL terminal needs the same ANSI palette |
 | D14 | Arch-only packages "not stowed on WSL" (mechanism open) | `packages/{shared,arch,wsl}.txt` and a registry test | user decision E |
-| D15 | Waybar workspaces: three states | adds `.active` (visible on another output) = `visited`; config change limited to one module name | user decisions B and C; consistent with niri's inactive focus ring |
+| D15 | Waybar workspaces: three states | adds `.active` (the visible workspace on that monitor's bar) = `visited` underline; config change limited to one module name | user decisions B and C; consistent with niri's inactive focus ring |
 | D16 | Ghostty in "reload the affected apps" | closed in round 2: reload is `pkill -USR2 -x ghostty`, as the brief intends | the Architect's test showed the signal is handled; whether it reloads is checked in M7, with "none" as the fallback |
+| D17 | delta themed | theme rendered as a named feature; `core.pager` not set in the tracked config | R1-8: delta is not installed on Arch and unknown on WSL |
 | D18 | targets as listed | adds tmux (shared); swaylock deferred | Architect decision; `.tmux.conf` hard-codes `brightgreen` for the active pane, which rule 1 assigns to `frontier` |
 | D19 | Starship listed as a colour target | the prompt layout changes too: flat, two lines, `$cmd_duration` shown, heart dropped | Architect decision, R2-5 |
 | D20 | CLI: render all, render one, validate only, dry run | adds `render --check` to the CLI and the full check | Architect decision, R2-6 |
 | D21 | WSL as a verified shared subset | no verification before the work; long-standing options only, versions recorded on failure | Architect decision, R2-7 |
-| D17 | delta themed | theme rendered as a named feature; `core.pager` not set in the tracked config | R1-8: delta is not installed on Arch and unknown on WSL |
 
 ## 9. Response to review
 
@@ -715,3 +717,14 @@ Source: relayed message, split into "From the Architect" and "From the Claude Co
 | R2-6 | — | Fixed (§2, M0, M2, D20) | — | `--check` built in M2 and in the full check |
 | R2-7 | — | Fixed (§3, M0, D21) | — | Version table dropped from M0 and `SPEC.md` |
 | R2-L1 | Low | Fixed | PLAN lines cited | fuzzel `include=` marked [V]; §0 folded list now matches §1; risk 4 names Alacritty |
+
+### Round 3
+
+Verdict: Approve. No Medium or High findings. The Architect approved the plan directly on 2026-12-08.
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R3-L1 | Low | Fixed (§2 CLI) | synopsis read | `--check` and `windows` added |
+| R3-L2 | Low | Fixed (§8) | D15 and D17 read | D15 reworded; D17 moved before D18 |
+| R3-L3 | Low | Fixed (M3) | not yet tested; `start-server` behaviour unverified | the check uses a detached session on a private socket and must first fail on a broken file |
+| R3-L4 | Low | Fixed (§3 tmux) | continuum's use of `status-right` not checked yet | template limited to `*-style` options; checked in M3 |
