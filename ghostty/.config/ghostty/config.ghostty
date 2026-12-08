@@ -46,6 +46,22 @@
 # # Empty values are used to reset config keys to default.
 # key =
 #
+
+# Half-page scroll, vim-style
+keybind = alt+shift+k=scroll_page_fractional:-0.5
+keybind = alt+shift+j=scroll_page_fractional:0.5
+
+# Line-wise scroll
+keybind = alt+k=scroll_page_lines:-3
+keybind = alt+j=scroll_page_lines:3
+
+# Jump between prompts (best for "scroll back to the last command's output")
+keybind = alt+shift+p=jump_to_prompt:-1
+keybind = alt+shift+n=jump_to_prompt:1
+
+# Top / bottom
+keybind = alt+shift+g=scroll_to_bottom
+keybind = alt+g=scroll_to_top
 # # Some config options have unique syntaxes for their value,
 # # which is explained in the docs for that config option.
 # # Just for example:
