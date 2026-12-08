@@ -3,3 +3,5 @@
 **/lazy-lock.json
 .zcompdump*
 *.zwc
+__pycache__/
+.ruff_cache/

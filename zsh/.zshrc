@@ -21,6 +21,9 @@ export PATH="$HOME/.local/bin:$PATH"
 # Starship prompt
 eval "$(starship init zsh)"
 
+# fzf colours, rendered from theme/palette.toml
+[[ -r ~/.config/fzf/theme.zsh ]] && source ~/.config/fzf/theme.zsh
+
 (( $+commands[cplt] )) && eval "$(cplt --shell-setup --agent claude)"
 
 # Private, untracked, machine-specific. Last so it can override anything.

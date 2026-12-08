@@ -739,3 +739,20 @@ Scope: M0 and M1. Verdict: Approve with feedback. The "From the Architect" secti
 | R4-2 | Medium | Fixed (`palette.py`, `test_validate.py`) | Reproduced the reviewer's reading of the code: `rules_from_table` and `check_*_rule` index roles and table keys directly | `load_palette` now reports missing `[validation]` keys and every unknown role named by a rule in the same `PaletteError`. Two tests added |
 | R4-L1 | Low | Deferred (M5) | `SPEC.md` rule 2 and PLAN §3 Waybar read | The connector rule is settled in `SPEC.md` when Waybar is built; the `route` underline fallback is already ruled out by the `visited` underline |
 
+### Round 5
+
+Scope: M2. Verdict: Approve with feedback. The "From the Architect" section was an unfilled placeholder; the Architect's own words were to consider the feedback and start M3.
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R5-1 | Medium | Fixed (`.gitignore`, `README.md`) | `.gitignore` had no `__pycache__/` line; `README.md:25` gave the render command without `-B` | `__pycache__/` and `.ruff_cache/` added to `.gitignore`; the README command now uses `python -B` |
+| R5-L1 | Low | Fixed (`__main__.py`) | `run_render` rendered and wrote inside one loop | Every target is rendered in memory before any file is written |
+
+### M3 notes (implementer)
+
+- Yazi key names were checked against the upstream preset `theme-dark.toml` on the main branch, not against the 26.9.1 tag. The hovered-row style is `[indicator] current`, not `[mgr] hovered` as section 3 said. Yazi itself could not be started in the sandbox (no terminal), so the flavor is parsed as TOML only.
+- The plan's Yazi row put `frontier` on the mode block and the current find position; the active tab uses `selection`, so there is one orange block on screen.
+- Diff backgrounds for delta (and later Neovim) are derived colours: `bg` mixed towards `ok`, `info` and `error` at 18% and 35% in Lab (`diff_added`, `diff_added_strong`, and so on). A test keeps `fg` at 4.5:1 or better on all six.
+- `git/.gitconfig` is read-only in the implementer's sandbox, so the include line for `delta-theme` is left for the Architect (see the milestone report).
+- tmux-continuum's use of `status-right` could not be checked (`~/.tmux/plugins` is unreadable in the sandbox). The template sets only `*-style` options, so nothing depends on the answer.
+

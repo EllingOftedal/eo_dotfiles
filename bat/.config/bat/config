@@ -1,0 +1,4 @@
+# Syntax theme rendered from theme/palette.toml into themes/directorate-sodium.tmTheme.
+# After the first stow and after every palette change: `bat cache --build`
+# (`batcat cache --build` on Ubuntu).
+--theme="directorate-sodium"

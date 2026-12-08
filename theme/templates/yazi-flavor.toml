@@ -1,0 +1,96 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/yazi-flavor.toml
+# File-type colours are left to Yazi's defaults, which use the terminal's ANSI palette.
+
+[mgr]
+cwd = { fg = "@@{accent_primary}" }
+
+# All find matches are "committed" (route); the current one is "active now" (frontier).
+find_keyword = { fg = "@@{route}", bold = true, underline = true }
+find_position = { fg = "@@{frontier}", bg = "reset", bold = true }
+
+marker_copied = { fg = "@@{ok}", bg = "@@{ok}" }
+marker_cut = { fg = "@@{error}", bg = "@@{error}" }
+marker_marked = { fg = "@@{visited}", bg = "@@{visited}" }
+marker_selected = { fg = "@@{route}", bg = "@@{route}" }
+
+count_copied = { fg = "@@{bg}", bg = "@@{ok}" }
+count_cut = { fg = "@@{bg}", bg = "@@{error}" }
+count_selected = { fg = "@@{bg}", bg = "@@{route}" }
+
+border_style = { fg = "@@{line}" }
+
+[tabs]
+active = { fg = "@@{fg}", bg = "@@{selection}", bold = true }
+inactive = { fg = "@@{fg_muted}", bg = "@@{bg_alt}" }
+
+[mode]
+normal_main = { fg = "@@{bg}", bg = "@@{frontier}", bold = true }
+normal_alt = { fg = "@@{fg_dim}", bg = "@@{surface}" }
+select_main = { fg = "@@{bg}", bg = "@@{route}", bold = true }
+select_alt = { fg = "@@{route}", bg = "@@{surface}" }
+unset_main = { fg = "@@{bg}", bg = "@@{error}", bold = true }
+unset_alt = { fg = "@@{error}", bg = "@@{surface}" }
+
+[indicator]
+parent = { bg = "@@{surface}" }
+current = { bg = "@@{selection}" }
+preview = { bg = "@@{surface}" }
+
+[status]
+overall = { fg = "@@{fg_dim}", bg = "@@{bg_alt}" }
+perm_sep = { fg = "@@{fg_muted}" }
+perm_type = { fg = "@@{accent_secondary}" }
+perm_read = { fg = "@@{fg_dim}" }
+perm_write = { fg = "@@{warn}" }
+perm_exec = { fg = "@@{ok}" }
+progress_label = { fg = "@@{fg}", bold = true }
+progress_normal = { fg = "@@{visited}", bg = "@@{surface}" }
+progress_error = { fg = "@@{error}", bg = "@@{surface}" }
+
+[which]
+border = { fg = "@@{line}" }
+mask = { bg = "@@{bg_alt}" }
+cand = { fg = "@@{accent_primary}" }
+rest = { fg = "@@{fg_muted}" }
+desc = { fg = "@@{fg_dim}" }
+separator_style = { fg = "@@{fg_muted}" }
+
+[confirm]
+border = { fg = "@@{line}" }
+title = { fg = "@@{accent_primary}" }
+btn_yes = { fg = "@@{bg}", bg = "@@{route}" }
+
+[spot]
+border = { fg = "@@{line}" }
+title = { fg = "@@{accent_primary}" }
+tbl_col = { fg = "@@{accent_primary}" }
+tbl_cell = { fg = "@@{fg}", bg = "@@{selection}" }
+
+[notify]
+title_info = { fg = "@@{info}" }
+title_warn = { fg = "@@{warn}" }
+title_error = { fg = "@@{error}" }
+
+[pick]
+border = { fg = "@@{line}" }
+active = { fg = "@@{fg}", bg = "@@{selection}", bold = true }
+
+[input]
+border = { fg = "@@{line}" }
+title = { fg = "@@{accent_primary}" }
+hint = { fg = "@@{fg_muted}", italic = true }
+selected = { bg = "@@{selection}" }
+
+[cmp]
+border = { fg = "@@{line}" }
+active = { bg = "@@{selection}" }
+
+[tasks]
+border = { fg = "@@{line}" }
+hovered = { bg = "@@{selection}", bold = true }
+
+[help]
+border = { fg = "@@{line}" }
+chord = { fg = "@@{accent_primary}" }
+hovered = { bg = "@@{selection}", bold = true }

@@ -1,0 +1,4 @@
+# Colours come from the flavor rendered from theme/palette.toml
+# (flavors/directorate-sodium.yazi/). Do not put colours here.
+[flavor]
+dark = "directorate-sodium"

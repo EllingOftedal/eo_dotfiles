@@ -6,7 +6,12 @@ import sys
 from pathlib import Path
 
 from theme.colour import HexColour
-from theme.derive import DERIVATION_SOURCE_ROLES, derive_ansi_colours, derive_grey_ramp
+from theme.derive import (
+    DERIVATION_SOURCE_ROLES,
+    derive_ansi_colours,
+    derive_diff_tints,
+    derive_grey_ramp,
+)
 from theme.palette import Palette, load_palette
 from theme.render import (
     REPOSITORY_ROOT,
@@ -39,6 +44,7 @@ def derive_colours(*, palette: Palette) -> dict[str, HexColour]:
         **palette.roles,
         **derive_ansi_colours(roles=palette.roles),
         **derive_grey_ramp(roles=palette.roles),
+        **derive_diff_tints(roles=palette.roles),
     }
 
 
@@ -87,7 +93,7 @@ def run_list() -> int:
             effect = f"reload: {' '.join(target.reload)}"
         else:
             effect = "no reload needed"
-        print(f"{target.name:<12}{target.environment:<9}{target.output}  ({effect})")
+        print(f"{target.name:<16}{target.environment:<9}{target.output}  ({effect})")
     return 0
 
 
@@ -129,9 +135,13 @@ def run_render(
         return 1
 
     context = build_context(theme_name=palette.name, colours=derive_colours(palette=palette))
+    # Render everything before writing anything: a template error must not leave a
+    # partial render in packages that are live.
+    rendered_targets = [
+        (target, render_target(target=target, context=context)) for target in targets
+    ]
     stale_targets: list[str] = []
-    for target in targets:
-        rendered = render_target(target=target, context=context)
+    for target, rendered in rendered_targets:
         output_path = output_root / target.output
         current = output_path.read_text(encoding="utf-8") if output_path.exists() else None
         if rendered == current:

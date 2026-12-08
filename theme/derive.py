@@ -1,4 +1,4 @@
-"""Colours derived from the roles: the 16 terminal colours and a 12-step grey ramp.
+"""Colours derived from the roles: terminal colours, a grey ramp and diff backgrounds.
 
 Derivation happens last and never feeds back into the palette.
 """
@@ -21,7 +21,7 @@ ANSI_NORMAL_SOURCE_ROLES: tuple[str, ...] = (
 
 # Roles consumed here, so they count as used even when no template names them directly.
 DERIVATION_SOURCE_ROLES: frozenset[str] = frozenset(
-    {*ANSI_NORMAL_SOURCE_ROLES, "bg", "bg_alt", "line", "fg_muted", "fg_dim"}
+    {*ANSI_NORMAL_SOURCE_ROLES, "bg", "bg_alt", "line", "fg_muted", "fg_dim", "ok", "info", "error"}
 )
 
 
@@ -70,3 +70,27 @@ def derive_grey_ramp(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
         roles["fg"],
     ]
     return {f"ramp_{step:02d}": colour for step, colour in enumerate(ramp_steps)}
+
+
+DIFF_TINT_FRACTION = 0.18
+DIFF_STRONG_TINT_FRACTION = 0.35
+
+
+def derive_diff_tints(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
+    """Derive background tints for diff lines as `diff_added`, `diff_added_strong`, and so on.
+
+    What: for added (`ok`), changed (`info`) and removed (`error`), a faint line
+    background and a stronger one for the changed words within a line.
+    How: each is `bg` mixed towards the status colour in Lab by a fixed fraction.
+    Why: diff tools draw syntax-coloured text on these backgrounds, so they must stay
+    dark enough for `fg` and the syntax colours to remain readable.
+    """
+    tints: dict[str, HexColour] = {}
+    for tint_name, status_role in (("added", "ok"), ("changed", "info"), ("removed", "error")):
+        tints[f"diff_{tint_name}"] = mix_in_lab(
+            start=roles["bg"], end=roles[status_role], fraction=DIFF_TINT_FRACTION
+        )
+        tints[f"diff_{tint_name}_strong"] = mix_in_lab(
+            start=roles["bg"], end=roles[status_role], fraction=DIFF_STRONG_TINT_FRACTION
+        )
+    return tints

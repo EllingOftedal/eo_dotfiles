@@ -22,7 +22,7 @@ cat packages/shared.txt packages/wsl.txt | xargs stow -v
 
 ## Theme
 Colours come from one palette, `theme/palette.toml`, rendered into the packages by
-`python -m theme render` (Arch only; outputs are committed). See `theme/SPEC.md`.
+`python -B -m theme render` (Arch only; outputs are committed). See `theme/SPEC.md`.
 
 ## Private, untracked files
 - `~/.config/zsh/local.zsh`

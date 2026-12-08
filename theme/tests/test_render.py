@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 from theme.__main__ import derive_colours, run_render, validate_palette
-from theme.colour import delta_e_between
-from theme.derive import derive_ansi_colours, derive_grey_ramp
+from theme.colour import contrast_ratio, delta_e_between
+from theme.derive import derive_ansi_colours, derive_diff_tints, derive_grey_ramp
 from theme.palette import load_palette
 from theme.render import (
     REPOSITORY_ROOT,
@@ -48,6 +48,15 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(len(ramp), 12)
         self.assertEqual(ramp["ramp_00"], roles["bg_alt"])
         self.assertEqual(ramp["ramp_11"], roles["fg"])
+
+    def test_text_stays_readable_on_diff_tints(self) -> None:
+        """fg keeps at least 4.5:1 on every diff background, including the strong ones."""
+        roles = load_palette().roles
+        tints = derive_diff_tints(roles=roles)
+        self.assertEqual(len(tints), 6)
+        for tint_name, tint in tints.items():
+            with self.subTest(tint=tint_name):
+                self.assertGreaterEqual(contrast_ratio(first=roles["fg"], second=tint), 4.5)
 
 
 class TemplateTests(unittest.TestCase):

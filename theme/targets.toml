@@ -16,3 +16,40 @@ template = "ghostty-theme"
 output = "ghostty/.config/ghostty/themes/directorate-sodium"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "ghostty"]
+
+[bat]
+template = "syntax.tmTheme"
+output = "bat/.config/bat/themes/directorate-sodium.tmTheme"
+environment = "shared"
+reload = ["bat", "cache", "--build"]
+
+[delta]
+template = "delta-theme"
+output = "git/.config/git/delta-theme"
+environment = "shared"
+
+[fzf]
+template = "fzf-theme.zsh"
+output = "fzf/.config/fzf/theme.zsh"
+environment = "shared"
+
+[starship]
+template = "starship.toml"
+output = "starship/.config/starship.toml"
+environment = "shared"
+
+[tmux]
+template = "tmux-theme.conf"
+output = "tmux/.tmux-theme.conf"
+environment = "shared"
+reload = ["tmux", "source-file", "~/.tmux.conf"]
+
+[yazi-flavor]
+template = "yazi-flavor.toml"
+output = "yazi/.config/yazi/flavors/directorate-sodium.yazi/flavor.toml"
+environment = "shared"
+
+[yazi-syntax]
+template = "syntax.tmTheme"
+output = "yazi/.config/yazi/flavors/directorate-sodium.yazi/tmtheme.xml"
+environment = "shared"
