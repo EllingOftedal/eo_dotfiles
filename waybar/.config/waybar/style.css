@@ -151,12 +151,13 @@ button:hover {
     padding-right: 15px;
 }
 
+/* A chosen profile is a setting, not a status: no status colours. */
 #power-profiles-daemon.performance {
-    color: @warn;
+    color: @fg;
 }
 
 #power-profiles-daemon.power-saver {
-    color: @ok;
+    color: @fg_muted;
 }
 
 label:focus {
@@ -186,7 +187,8 @@ label:focus {
 
 #tray > .needs-attention {
     -gtk-icon-effect: highlight;
-    box-shadow: inset 0 -2px @error;
+    /* An app asking for attention is information, not a failure. */
+    box-shadow: inset 0 -2px @info;
 }
 
 #idle_inhibitor.activated {
@@ -194,10 +196,8 @@ label:focus {
     box-shadow: inset 0 -2px @info;
 }
 
-#mpd.disconnected {
-    color: @error;
-}
-
+/* No player running is not an error. */
+#mpd.disconnected,
 #mpd.stopped,
 #mpd.paused {
     color: @fg_muted;

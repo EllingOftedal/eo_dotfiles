@@ -56,8 +56,10 @@ function M.highlights()
     --   definition names (function, class): role colour + bold
     --   body (keyword, type usage, parameter, number): role colour
     --   strings recede (dimmer than fg); docstrings, self/cls and comments recede further.
-    -- Italic means one thing: a name that is a parameter (definition, keyword argument, field
-    -- declaration) or one the language provides (self, cls, builtin types). Plus comments.
+    -- Emphasis marks definitions; usages are plain colour (theme/SPEC.md). Functions and
+    -- classes: bold at the definition. Parameters and fields: italic at the definition,
+    -- upright as keyword names at call sites. Names the language provides (self, cls, builtin
+    -- types) and comments are italic too.
     Comment = { fg = r.syntax_comment, style = { "italic" } },
     String = { fg = r.syntax_string },
     Character = { fg = r.syntax_string },
@@ -114,6 +116,9 @@ function M.highlights()
       style = vim.g.directorate_field_upright and {} or { "italic" },
     },
     ["@variable.parameter"] = { fg = r.syntax_parameter, style = { "italic" } },
+    -- Keyword names at call sites (after/queries/python/highlights.scm). `nocombine` stops the
+    -- italic of the @variable.parameter capture underneath from showing through.
+    ["@variable.parameter.usage"] = { fg = r.syntax_parameter, style = { "nocombine" } },
     ["@variable.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } }, -- self, cls
     ["@module"] = { fg = r.fg_dim },
     ["@operator"] = { fg = r.fg_dim },

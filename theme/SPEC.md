@@ -52,6 +52,8 @@ Per-app meaning of `visited`:
 
 `ok`, `warn`, `error`, `info`, `hint`. `warn` stays yellow-leaning so it is never confused with `frontier`.
 
+`warn` and `error` are for actual problems (battery low, network down, overheating). A chosen setting (power profile) or something merely absent (no music player running) is not a status and uses the neutral text roles.
+
 ### Syntax
 
 In templates these are `syntax_keyword`, `syntax_function`, and so on.
@@ -61,7 +63,7 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 | `keyword` | keywords (same value as `accent_primary`) | regular |
 | `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls (including calls of builtin types such as `str(...)`) |
 | `type` | class names and type usages | bold on class definitions, regular elsewhere |
-| `parameter` | parameters in definitions, keyword-argument names in calls, annotated field declarations in a class body | italic |
+| `parameter` | parameters in definitions, annotated field declarations in a class body, keyword-argument names in calls | italic at the definition (signature, field declaration), regular at call sites |
 | `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
 | `string` | strings | regular |
 | `string_doc` | docstrings | regular |
@@ -76,7 +78,7 @@ Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
 4. `string_doc` and `builtin_var` are at least 7 L* below `string`.
 5. `comment` is at least 10 L* below those.
 
-Italic is reserved for names that are parameters (`parameter`) or that the language provides (`builtin_var`), and for comments. Docstrings are upright: their colour alone makes them recede. Attribute access (`self.x`) stays `fg`.
+**Emphasis marks definitions; usages are plain colour.** Functions and classes are bold where they are defined and regular where they are used. Parameters and fields are italic where they are defined and regular as keyword names at call sites. Apart from that, italic is used only for names the language provides (`builtin_var`) and for comments. Docstrings are upright: their colour alone makes them recede. Attribute access (`self.x`) stays `fg`.
 
 Names you define stand out (bold definitions, full colour); names the language provides recede. Builtin function calls such as `float(...)` stay `function`.
 

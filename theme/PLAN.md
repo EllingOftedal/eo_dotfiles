@@ -821,6 +821,15 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Mauve density: `parameter` unchanged (CIELAB chroma 35.8). Candidates measured, not applied: chroma x0.85 keeps every separation above 12 (closest: `number` 14.7) and contrast 8.57 on `bg`; x0.75 gives `number` 14.3. A palette change would also make the installed Limine fragment and console palette stale (ANSI 5 and 13 derive from `parameter`).
 - Open: whether comments stay italic. The feedback's italic list does not name them; they are unchanged.
 
+### Neovim feedback round 4 (Architect, 2026-12-10)
+
+- Rule recorded in SPEC: emphasis marks definitions, usages are plain colour. Keyword names at call sites get a new capture `@variable.parameter.usage` (`keyword_argument name:` in `after/queries/python/highlights.scm`), mapped to `parameter` upright with `nocombine`, because the stock `@variable.parameter` capture underneath is italic. Signature parameters and field declarations stay italic.
+- `parameter`: hue rotated 6 degrees towards magenta at the same L* and chroma (L* 71.4, C* 35.7, hue 316 to 322). Against `function` 31.4 to 34.2; `number` 15.5 to 13.5 (minimum 12); `error` 31.1; `string` 40.0; contrast 8.62 on `bg`, 7.64 on `surface`. ANSI 5 and 13 follow and stay 42 from `frontier`. A further 4 degrees would put `number` at 12.2, so this is close to the limit.
+- `string`: **Needs decision, not changed.** At L* 75.5 its hue (93) is the hue of `warn` (91), and warmer is the hue of `type` (70). Measured: warmer and more saturated (C* 34, hue 88) gives `fg` 21.0 but `type` 9.7 and `warn` 10.3; the most saturated value that keeps `type`, `warn` and `ok` at 12.5 or more is a greener khaki (C* 34, hue 104) with `fg` only 18.4 against 17.2 today. Lightness is the dimension with room.
+- `self` in keyword values: not reproduced (no Python parser in the sandbox). The stock query captures only the keyword name. A `self`/`cls` capture at priority 105 was added as a safeguard. [U] until checked with `:Inspect`.
+- Waybar audit: `mpd.disconnected` `error` to `fg_muted`; power profiles `warn`/`ok` to `fg`/`fg_muted` (a setting, not a status); tray needs-attention `error` to `info`. Kept: battery warning and critical, network disconnected, temperature critical, urgent workspace, privacy indicators. The "Disconnected" text comes from the `mpd` module, not an MPRIS one.
+- The palette change makes the installed Limine fragment and console palette stale (magenta slots only).
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

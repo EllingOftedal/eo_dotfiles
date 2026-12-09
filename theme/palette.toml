@@ -36,7 +36,8 @@ keyword     = "#5fd3a6"  # same as accent_primary
 function    = "#72c4ff"  # azure: definitions bold; calls, builtin functions and decorators regular
 type        = "#f5c79a"  # pale apricot: class definitions bold, usages regular.
                          # The one orange-leaning colour besides frontier; see the type/frontier rules.
-parameter   = "#c9a0dc"  # mauve, italic: parameters in definitions, keyword names in calls, class fields
+parameter   = "#d09ed7"  # mauve, leaning magenta to stay clear of the function azure: parameters and
+                         # class fields (italic at the definition), keyword names in calls (upright)
 number      = "#e89aae"  # pale rose: numbers and constants (None, True, ALL_CAPS)
 string      = "#c9b98c"  # sand, dimmer than fg
 string_doc  = "#9c9478"  # docstrings: dimmer sand, upright; recedes behind code
