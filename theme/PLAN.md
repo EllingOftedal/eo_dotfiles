@@ -836,3 +836,13 @@ Consequences:
 - `syntax_function` = `#72c4ff` (L* 76.2, was `#5cb2ff` at 70.4), so bold definitions no longer sit below strings; a lightness-order rule holds `function` above `string` (measured 0.78, margin 0.5). `function`/`route` is 18.5 and `function`/`info` 18.4. Chroma drops from 45.9 to about 36: at this lightness sRGB has no more saturated blue.
 - These palette, Neovim, syntax-theme and test edits were already on disk when the implementer went to apply the decisions (made outside the implementer's session); the implementer verified them, re-ran the full check and brought `SPEC.md` and this file in line.
 
+#### Correction: the "stale cache" was the wrong colourscheme (2026-12-09)
+
+The Architect had to run `:CatppuccinCompile` after every start. A before/after snapshot of the session showed why: at startup `colors_name` was `catppuccin`, `Normal` was stock mocha (`#cdd6f4` on `#1e1e2e`) and the plugin's `flavour` was unset, although its options held the palette. Neovim 0.12 bundles its own `catppuccin` colourscheme (`/usr/share/nvim/runtime/colors/catppuccin.vim`), and `:colorscheme catppuccin` loads that one. `:CatppuccinCompile` ends by loading the plugin's scheme, which is why it appeared to fix things.
+
+- Fix: LazyVim's `colorscheme` and `:ThemeReload` now use `catppuccin-mocha`, the plugin's flavour-specific name.
+- The earlier diagnosis in this file (a stale compile cache) was wrong, so the digest-keyed `compile_path` is removed again. `:ThemeReload` calls `compile()` explicitly; whether catppuccin's own cache check notices a palette change at startup is still [U].
+- The first `:Inspect` report showed stock colours for the same reason.
+- Also found: catppuccin defines `@constructor.python` itself, which outranks `@constructor`; it is now pinned to `type`. It is the only Python-specific group defined.
+- Leftover cache directories to delete by hand: `~/.cache/nvim/catppuccin-directorate-*`.
+

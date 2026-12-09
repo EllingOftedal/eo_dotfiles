@@ -10,6 +10,10 @@
 
 local M = {}
 
+-- Neovim 0.12 ships its own `catppuccin` colourscheme (stock colours, $VIMRUNTIME/colors),
+-- and `:colorscheme catppuccin` loads that one. The plugin's scheme must be named by flavour.
+M.colorscheme = "catppuccin-mocha"
+
 local function palette()
   return require("theme.palette")
 end
@@ -172,20 +176,14 @@ end
 --- `custom_highlights` is a table, not a function, so catppuccin's compile cache sees every
 --- colour value and recompiles when the palette changes.
 function M.catppuccin_opts()
-  local highlights = M.highlights()
-  -- catppuccin compiles its highlights into a cache and did not notice a palette change on
-  -- its own (a manual :CatppuccinCompile was needed). Keying the cache directory on the
-  -- colours gives every palette its own compiled copy, so a stale one can never be loaded.
-  local digest = vim.fn.sha256(vim.inspect(highlights) .. vim.inspect(palette().catppuccin))
   return {
     flavour = "mocha",
-    compile_path = vim.fn.stdpath("cache") .. "/catppuccin-directorate-" .. digest:sub(1, 12),
     term_colors = false, -- set from the palette in M.set_terminal_colours()
     -- Only comments are italic (theme/SPEC.md). catppuccin italicises conditionals by default,
     -- and merges its own styles into pinned groups that do not set one.
     styles = { comments = { "italic" }, conditionals = {} },
     color_overrides = { mocha = vim.deepcopy(palette().catppuccin) },
-    custom_highlights = highlights,
+    custom_highlights = M.highlights(),
   }
 end
 
@@ -228,8 +226,10 @@ end
 function M.reload()
   package.loaded["theme.palette"] = nil
   M.lualine_theme()
-  require("catppuccin").setup(M.catppuccin_opts())
-  vim.cmd.colorscheme("catppuccin")
+  local catppuccin = require("catppuccin")
+  catppuccin.setup(M.catppuccin_opts())
+  catppuccin.compile() -- do not rely on the cache noticing the change
+  vim.cmd.colorscheme(M.colorscheme)
 end
 
 return M

@@ -12,7 +12,8 @@ return {
   {
     "LazyVim/LazyVim",
     opts = {
-      colorscheme = "catppuccin",
+      -- Not "catppuccin": that name now belongs to the colourscheme bundled with Neovim.
+      colorscheme = "catppuccin-mocha",
     },
   },
   {
