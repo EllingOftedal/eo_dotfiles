@@ -111,7 +111,7 @@ If Secure Boot is **enabled** and a config checksum is enrolled in the Limine EF
 
 ```bash
 findmnt /boot
-sudo grep -n -E "^(term_|interface_.*colou?r)" /boot/limine.conf
+sudo grep -n -i -E "^[[:space:]]*(term_|interface_.*colou?r)" /boot/limine.conf
 ```
 
 Write down the device from `findmnt` (for example `/dev/nvme0n1p1`); the live-USB recovery needs it. If the `grep` prints lines, those settings exist already and step 3 replaces them.
@@ -127,7 +127,7 @@ sudo cp /boot/limine.conf /root/limine.conf.bak
 
 ### Step 3: install under the lock
 
-limine-snapper-sync rewrites `limine.conf` on its own schedule. The lock from `/usr/lib/limine/limine-mutex` keeps it out while the file is replaced. The script drops any earlier copy of the fragment's keys, then puts the fragment at the top of the file, which is the global section.
+limine-snapper-sync rewrites `limine.conf` on its own schedule. The lock from `/usr/lib/limine/limine-mutex` keeps it out while the file is replaced. The script refreshes the ESP backup from the file as it is at that moment (limine-snapper-sync may have rewritten it since step 2), drops any earlier copy of the fragment's keys, then puts the fragment at the top of the file, which is the global section. If it prints a lock timeout it stops without changing anything; run it again.
 
 ```bash
 FRAGMENT="$HOME/dotfiles/system-arch/limine/theme.conf"
@@ -135,8 +135,9 @@ sudo bash -c '
   set -e
   source /usr/lib/limine/limine-mutex
   mutex_lock "theme-install"
-  keys="^(term_palette|term_palette_bright|term_background|term_foreground|term_background_bright|term_foreground_bright|interface_branding_colou?r|interface_help_colou?r|interface_help_colou?r_bright):"
-  { grep -v "^#" "$1"; grep -v -E "$keys" /boot/limine.conf.bak; } > /boot/limine.conf.new
+  keys="^[[:space:]]*(term_palette|term_palette_bright|term_background|term_foreground|term_background_bright|term_foreground_bright|interface_branding_colou?r|interface_help_colou?r|interface_help_colou?r_bright)[[:space:]]*:"
+  cp /boot/limine.conf /boot/limine.conf.bak
+  { grep -v "^#" "$1"; grep -v -i -E "$keys" /boot/limine.conf; } > /boot/limine.conf.new
   mv /boot/limine.conf.new /boot/limine.conf
   mutex_unlock
 ' _ "$FRAGMENT"
