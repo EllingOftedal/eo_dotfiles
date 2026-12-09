@@ -18,8 +18,20 @@ REQUIRED_SECTIONS: dict[str, tuple[str, tuple[str, ...]]] = {
     "accent": ("", ("accent_primary", "accent_secondary")),
     "path": ("", ("frontier", "route", "visited")),
     "status": ("", ("ok", "warn", "error", "info", "hint")),
-    "syntax": ("syntax_", ("keyword", "function", "string", "type", "number", "comment")),
-    "ansi": ("ansi_", ("mauve",)),
+    "syntax": (
+        "syntax_",
+        (
+            "keyword",
+            "function",
+            "type",
+            "parameter",
+            "number",
+            "string",
+            "string_doc",
+            "builtin_var",
+            "comment",
+        ),
+    ),
 }
 
 
@@ -59,6 +71,12 @@ def _validation_table_problems(
         named_roles += [contrast_entry["foreground"], contrast_entry["background"]]
     for separation_entry in validation_table["separation"]:
         named_roles += [*separation_entry["first"], *separation_entry["second"]]
+    for floor_entry in validation_table.get("lightness_floor", []):
+        named_roles += floor_entry["roles"]
+    for order_entry in validation_table.get("lightness_order", []):
+        named_roles += [order_entry["lighter"], order_entry["darker"]]
+    for ratio_entry in validation_table.get("chroma_ratio", []):
+        named_roles += [ratio_entry["stronger"], ratio_entry["weaker"]]
     return [
         f"[validation] names unknown role '{role}'"
         for role in sorted(set(named_roles) - set(roles))

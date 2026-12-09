@@ -43,8 +43,11 @@ function M.highlights()
     PmenuSel = { fg = r.fg, bg = r.selection },
     Title = { fg = r.accent_primary, style = { "bold" } },
 
-    -- Syntax: five hues, pinned because catppuccin shares yellow between types and
-    -- warnings and green between strings and "ok".
+    -- Syntax. Every group is pinned by role: catppuccin maps many unrelated groups to one
+    -- colour name, so recolouring names alone is too coarse. Hierarchy:
+    --   definition names (function, class): role colour + bold
+    --   body (keyword, type usage, parameter, number): role colour
+    --   strings recede (dimmer than fg); docstrings, self/cls and comments recede further.
     Comment = { fg = r.syntax_comment, style = { "italic" } },
     String = { fg = r.syntax_string },
     Character = { fg = r.syntax_string },
@@ -65,19 +68,62 @@ function M.highlights()
     Identifier = { fg = r.fg },
     Operator = { fg = r.fg_dim },
 
+    -- Treesitter.
     ["@string"] = { fg = r.syntax_string },
+    ["@string.documentation"] = { fg = r.syntax_string_doc, style = { "italic" } },
+    ["@function"] = { fg = r.syntax_function, style = { "bold" } }, -- definitions
+    ["@function.method"] = { fg = r.syntax_function, style = { "bold" } },
+    ["@function.call"] = { fg = r.syntax_function },
+    ["@function.method.call"] = { fg = r.syntax_function },
+    ["@function.builtin"] = { fg = r.syntax_function },
+    ["@function.macro"] = { fg = r.syntax_function },
+    ["@attribute"] = { fg = r.syntax_function }, -- decorators
+    ["@attribute.builtin"] = { fg = r.syntax_function },
     ["@type"] = { fg = r.syntax_type },
     ["@type.builtin"] = { fg = r.syntax_type },
-    ["@attribute"] = { fg = r.syntax_type },
-    ["@function.builtin"] = { fg = r.syntax_type },
+    ["@type.definition"] = { fg = r.syntax_type, style = { "bold" } },
     ["@constructor"] = { fg = r.syntax_type },
+    ["@number"] = { fg = r.syntax_number },
+    ["@number.float"] = { fg = r.syntax_number },
+    ["@boolean"] = { fg = r.syntax_number },
+    ["@constant"] = { fg = r.syntax_number },
     ["@constant.builtin"] = { fg = r.syntax_number },
     ["@variable"] = { fg = r.fg },
     ["@variable.member"] = { fg = r.fg },
     ["@property"] = { fg = r.fg },
-    ["@variable.parameter"] = { fg = r.fg_dim },
+    ["@variable.parameter"] = { fg = r.syntax_parameter, style = { "italic" } },
+    ["@variable.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } }, -- self, cls
     ["@module"] = { fg = r.fg_dim },
     ["@operator"] = { fg = r.fg_dim },
+
+    -- LSP semantic tokens outrank Treesitter (priority 125+ against 100), so the same roles
+    -- are pinned here. `declaration`/`definition` modifiers carry the bold.
+    ["@lsp.type.function"] = { fg = r.syntax_function },
+    ["@lsp.type.method"] = { fg = r.syntax_function },
+    ["@lsp.type.decorator"] = { fg = r.syntax_function },
+    ["@lsp.typemod.function.declaration"] = { fg = r.syntax_function, style = { "bold" } },
+    ["@lsp.typemod.function.definition"] = { fg = r.syntax_function, style = { "bold" } },
+    ["@lsp.typemod.method.declaration"] = { fg = r.syntax_function, style = { "bold" } },
+    ["@lsp.typemod.method.definition"] = { fg = r.syntax_function, style = { "bold" } },
+    ["@lsp.typemod.function.defaultLibrary"] = { fg = r.syntax_function },
+    ["@lsp.type.class"] = { fg = r.syntax_type },
+    ["@lsp.type.type"] = { fg = r.syntax_type },
+    ["@lsp.type.enum"] = { fg = r.syntax_type },
+    ["@lsp.type.interface"] = { fg = r.syntax_type },
+    ["@lsp.type.struct"] = { fg = r.syntax_type },
+    ["@lsp.type.typeParameter"] = { fg = r.syntax_type },
+    ["@lsp.typemod.class.declaration"] = { fg = r.syntax_type, style = { "bold" } },
+    ["@lsp.typemod.class.definition"] = { fg = r.syntax_type, style = { "bold" } },
+    ["@lsp.typemod.class.defaultLibrary"] = { fg = r.syntax_type },
+    ["@lsp.type.enumMember"] = { fg = r.syntax_number },
+    ["@lsp.typemod.variable.readonly"] = { fg = r.syntax_number }, -- ALL_CAPS constants
+    ["@lsp.type.property"] = { fg = r.fg },
+    ["@lsp.type.namespace"] = { fg = r.fg_dim },
+    -- self/cls must never look like a status colour. basedpyright has dedicated token types.
+    ["@lsp.type.selfParameter"] = { fg = r.syntax_builtin_var, style = { "italic" } },
+    ["@lsp.type.clsParameter"] = { fg = r.syntax_builtin_var, style = { "italic" } },
+    ["@lsp.typemod.parameter.declaration"] = { fg = r.syntax_parameter, style = { "italic" } },
+    ["@lsp.typemod.parameter.definition"] = { fg = r.syntax_parameter, style = { "italic" } },
 
     -- Diff: added = ok, changed = info, removed = error.
     DiffAdd = { bg = diff.added },
@@ -91,6 +137,15 @@ function M.highlights()
     GitSignsChange = { fg = r.info },
     GitSignsDelete = { fg = r.error },
   }
+
+  -- Parameter usages inside a function body: mauve italic everywhere (true) or plain fg so
+  -- only definitions and keyword-argument names stand out (false, the default).
+  -- Compare on screen with :ThemeToggleParameterUsages.
+  if vim.g.directorate_parameter_usages then
+    groups["@lsp.type.parameter"] = { fg = r.syntax_parameter, style = { "italic" } }
+  else
+    groups["@lsp.type.parameter"] = { fg = r.fg }
+  end
 
   -- Git staged = route (committed to the index).
   for _, kind in ipairs({ "Add", "Change", "Delete", "Changedelete", "Topdelete", "Untracked" }) do
@@ -114,14 +169,20 @@ end
 --- `custom_highlights` is a table, not a function, so catppuccin's compile cache sees every
 --- colour value and recompiles when the palette changes.
 function M.catppuccin_opts()
+  local highlights = M.highlights()
+  -- catppuccin compiles its highlights into a cache and did not notice a palette change on
+  -- its own (a manual :CatppuccinCompile was needed). Keying the cache directory on the
+  -- colours gives every palette its own compiled copy, so a stale one can never be loaded.
+  local digest = vim.fn.sha256(vim.inspect(highlights) .. vim.inspect(palette().catppuccin))
   return {
     flavour = "mocha",
+    compile_path = vim.fn.stdpath("cache") .. "/catppuccin-directorate-" .. digest:sub(1, 12),
     term_colors = false, -- set from the palette in M.set_terminal_colours()
     -- Only comments are italic (theme/SPEC.md). catppuccin italicises conditionals by default,
     -- and merges its own styles into pinned groups that do not set one.
     styles = { comments = { "italic" }, conditionals = {} },
     color_overrides = { mocha = vim.deepcopy(palette().catppuccin) },
-    custom_highlights = M.highlights(),
+    custom_highlights = highlights,
   }
 end
 
@@ -137,6 +198,10 @@ function M.lualine_theme()
     a = mode_block,
     b = { fg = r.fg_dim, bg = r.surface },
     c = { fg = r.fg_dim, bg = r.bg_alt },
+    -- lualine falls back to `a` for a missing `z` (and `b` for `y`), which would paint the
+    -- clock segment frontier. A clock is not "active now", so both are set explicitly.
+    y = { fg = r.fg_dim, bg = r.surface },
+    z = { fg = r.fg_dim, bg = r.surface },
   }
   for _, mode in ipairs({ "normal", "insert", "visual", "replace", "command", "terminal" }) do
     lualine_theme[mode] = active

@@ -70,13 +70,26 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Function</string>
+			<string>Function call, builtin function, decorator</string>
 			<key>scope</key>
-			<string>entity.name.function, support.function, variable.function, meta.function-call</string>
+			<string>support.function, variable.function, meta.function-call, meta.annotation, entity.name.decorator, punctuation.definition.annotation, entity.name.function.decorator</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#a8e6cf</string>
+				<string>#5cb2ff</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Function definition</string>
+			<key>scope</key>
+			<string>entity.name.function</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#5cb2ff</string>
+				<key>fontStyle</key>
+				<string>bold</string>
 			</dict>
 		</dict>
 		<dict>
@@ -87,40 +100,92 @@
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#c2b280</string>
+				<string>#c9b98c</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Type, decorator, builtin</string>
+			<string>Docstring</string>
 			<key>scope</key>
-			<string>entity.name.type, entity.name.class, entity.other.inherited-class, support.type, support.class, storage.type.class, meta.annotation, entity.name.decorator, punctuation.definition.annotation, support.function.builtin</string>
+			<string>string.quoted.docstring, comment.block.documentation, string.quoted.docstring punctuation.definition.string</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#7fb4c9</string>
+				<string>#9c9478</string>
+				<key>fontStyle</key>
+				<string>italic</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Type usage and builtin type</string>
+			<key>scope</key>
+			<string>support.type, support.class, entity.other.inherited-class, storage.type.class</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#ffd4ac</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Class definition</string>
+			<key>scope</key>
+			<string>entity.name.type, entity.name.class</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#ffd4ac</string>
+				<key>fontStyle</key>
+				<string>bold</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>name</key>
 			<string>Number and constant</string>
 			<key>scope</key>
-			<string>constant.numeric, constant.language, constant.character, constant.other</string>
+			<string>constant.numeric, constant.language, constant.character, constant.other, variable.other.constant</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#cfa07e</string>
+				<string>#e89aae</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>name</key>
 			<string>Variable</string>
 			<key>scope</key>
-			<string>variable, variable.parameter, entity.name.variable</string>
+			<string>variable, entity.name.variable</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
 				<string>#c8d6ce</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Parameter</string>
+			<key>scope</key>
+			<string>variable.parameter</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#c9a0dc</string>
+				<key>fontStyle</key>
+				<string>italic</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>self and cls</string>
+			<key>scope</key>
+			<string>variable.language</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#8fa69c</string>
+				<key>fontStyle</key>
+				<string>italic</string>
 			</dict>
 		</dict>
 		<dict>
@@ -144,7 +209,7 @@
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#6fa8dc</string>
+				<string>#8c94f2</string>
 			</dict>
 		</dict>
 		<dict>
@@ -177,7 +242,7 @@
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#6fa8dc</string>
+				<string>#8c94f2</string>
 			</dict>
 		</dict>
 		<dict>

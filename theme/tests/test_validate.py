@@ -7,11 +7,17 @@ from pathlib import Path
 from theme.colour import contrast_ratio, delta_e_between
 from theme.palette import DEFAULT_PALETTE_PATH, PaletteError, load_palette
 from theme.validate import (
+    ChromaRatioRule,
     ContrastRule,
+    LightnessFloorRule,
+    LightnessOrderRule,
     RuleResult,
     SeparationRule,
     Suggestion,
+    check_chroma_ratio_rule,
     check_contrast_rule,
+    check_lightness_floor_rule,
+    check_lightness_order_rule,
     check_rules,
     check_separation_rule,
     rules_from_table,
@@ -95,6 +101,45 @@ class SuggestionTests(unittest.TestCase):
         rule = SeparationRule(first="one", second="two", minimum_delta_e=12.0, required=True)
         self.assertIsNotNone(check_separation_rule(rule=rule, roles=roles).suggestion)
 
+    def test_lightness_and_chroma_failures_suggest_passing_values(self) -> None:
+        """Lightness floor, lightness order and chroma ratio failures each carry a fix."""
+        roles = {"dark": "#404040", "light": "#808080", "vivid": "#ff8a2a", "soft": "#f2a060"}
+        floor = LightnessFloorRule(role="dark", minimum=70.0)
+        order = LightnessOrderRule(lighter="light", darker="dark", margin=40.0)
+        ratio = ChromaRatioRule(stronger="vivid", weaker="soft", minimum_ratio=2.0)
+
+        floor_result = check_lightness_floor_rule(rule=floor, roles=roles)
+        floor_fix = require_suggestion(result=floor_result).value
+        self.assertTrue(floor_result.blocks_rendering)
+        self.assertTrue(
+            check_lightness_floor_rule(rule=floor, roles={**roles, "dark": floor_fix}).passed
+        )
+
+        order_result = check_lightness_order_rule(rule=order, roles=roles)
+        order_fix = require_suggestion(result=order_result).value
+        self.assertTrue(order_result.blocks_rendering)
+        self.assertTrue(
+            check_lightness_order_rule(rule=order, roles={**roles, "dark": order_fix}).passed
+        )
+
+        ratio_result = check_chroma_ratio_rule(rule=ratio, roles=roles)
+        ratio_fix = require_suggestion(result=ratio_result).value
+        self.assertTrue(ratio_result.blocks_rendering)
+        self.assertTrue(
+            check_chroma_ratio_rule(rule=ratio, roles={**roles, "soft": ratio_fix}).passed
+        )
+
+    def test_type_is_held_away_from_frontier(self) -> None:
+        """The amended rule 1 is encoded: delta E 20 and at most half of frontier's chroma."""
+        palette = load_palette()
+        rules = rules_from_table(validation_table=palette.validation_table)
+        minimums = {(rule.first, rule.second): rule.minimum_delta_e for rule in rules.separation}
+        self.assertEqual(minimums[("frontier", "syntax_type")], 20.0)
+        self.assertIn(
+            ("frontier", "syntax_type", 2.0),
+            [(rule.stronger, rule.weaker, rule.minimum_ratio) for rule in rules.chroma_ratio],
+        )
+
     def test_advisory_failure_does_not_block(self) -> None:
         """A failed rule that is not required is reported without blocking rendering."""
         roles = {"one": "#808080", "two": "#818181"}
@@ -138,7 +183,7 @@ class PaletteLoadingTests(unittest.TestCase):
         """Rules naming roles the palette lacks give one error listing each of them."""
         text = DEFAULT_PALETTE_PATH.read_text(encoding="utf-8")
         broken = text.replace('foreground = "fg_dim", ', 'foreground = "fg_dimm",').replace(
-            'first = ["info"]', 'first = ["inf"]'
+            'lighter = "fg", ', 'lighter = "fgg",'
         )
         self.assertNotEqual(broken.count("fg_dimm"), 0)
         with tempfile.TemporaryDirectory() as directory:
@@ -147,7 +192,7 @@ class PaletteLoadingTests(unittest.TestCase):
                 load_palette(palette_path=scratch_path)
         message = str(raised.exception)
         self.assertIn("unknown role 'fg_dimm'", message)
-        self.assertIn("unknown role 'inf'", message)
+        self.assertIn("unknown role 'fgg'", message)
 
     def test_missing_validation_keys_are_reported(self) -> None:
         """A palette without its validation table is rejected, not a KeyError later."""

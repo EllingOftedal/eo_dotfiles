@@ -54,11 +54,34 @@ Per-app meaning of `visited`:
 
 ### Syntax
 
-`keyword`, `function`, `string`, `type` (also decorators, builtins), `number` (also constants), `comment` (italic). In templates these are `syntax_keyword`, `syntax_function`, and so on.
+In templates these are `syntax_keyword`, `syntax_function`, and so on.
+
+| Role | Used for | Style |
+|---|---|---|
+| `keyword` | keywords (same value as `accent_primary`) | regular |
+| `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls |
+| `type` | class names, type usages, builtin types | bold on class definitions, regular elsewhere |
+| `parameter` | parameters in definitions, keyword-argument names in calls | italic |
+| `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
+| `string` | strings | regular |
+| `string_doc` | docstrings | italic |
+| `builtin_var` | `self`, `cls` | italic; never a status colour |
+| `comment` | comments | italic |
+
+Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
+
+1. Definition names (`function`, `type`) are set apart by bold.
+2. Code roles (`fg`, `keyword`, `function`, `type`, `parameter`, `number`) stay at L* 70 or above.
+3. `string` is at least 5 L* below `fg`.
+4. `string_doc` and `builtin_var` are at least 7 L* below `string`.
+5. `comment` is at least 10 L* below those.
+
+Known limit: `function` is a saturated blue, which cannot be as light as `fg` and still read as blue, so `string` (L* 75.5) is lighter than `function`, `parameter` and `number` (L* 70 to 72). Strings recede through low chroma, not through lightness, relative to those three.
 
 ## Design rules
 
 1. **`frontier` is reserved for what is active right now.** It is the only hot colour on screen. Never use it for decoration, identity or static syntax. A printed shell prompt has nothing "active now"; the terminal cursor carries `frontier`.
+   **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 20, and `frontier` at least twice the chroma of `type`.
 2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces: empty = `fg_muted`, occupied = `visited`, focused = `frontier`.
 3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
 4. **Syntax is restrained** (about five hues). Diagnostics, search matches and the cursor must outrank syntax visually.
@@ -73,10 +96,12 @@ Per-app meaning of `visited`:
 | 1 | `error` | 9 | lighter `error` |
 | 2 | `ok` | 10 | lighter `ok` |
 | 3 | `warn` | 11 | lighter `warn` |
-| 4 | `info` | 12 | lighter `info` |
-| 5 | `ansi_mauve` (`[ansi] mauve`, off-palette) | 13 | lighter mauve |
+| 4 | `syntax_function` (azure) | 12 | lighter azure |
+| 5 | `syntax_parameter` (mauve) | 13 | lighter mauve |
 | 6 | `route` | 14 | lighter `route` |
 | 7 | `fg` | 15 | lighter `fg` |
+
+Blue and magenta follow the syntax roles so each hue means the same in the terminal and the editor. `info` (indigo) is not in the ANSI palette.
 
 "Lighter" is CIE Lab lightness +8, clamped to 100. Slot 8 is not `fg_muted` itself because many CLI tools print real content in bright black.
 
@@ -102,11 +127,23 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 ### Separation (CIEDE2000, minimum ΔE 12)
 
 - `frontier`/`warn`, `accent_primary`/`route`, `accent_primary`/`ok`, `string`/`number`, `visited`/`accent_primary`, `ok`/`route`
-- `number`/`frontier`
+- `type`/`frontier` at ΔE 20 (rule 1 exception); `number`/`frontier`
+- `type` against `warn`, `function`, `info`, `number`
+- `function` against `info`, `route`, `fg`
+- `number` against `error`, `string`
+- `parameter` against `string`, `number`, `error`
 - every status × path pair (rule 3)
 - every ANSI slot against `frontier` (rule 5)
 
-Advisory only: `type`/`info`.
+Advisory only: `string`/`type`.
+
+### Contrast for syntax
+
+Every syntax role is at least 4.5:1 on `bg` and on `surface` (the cursorline); `comment` is at least 3:1.
+
+### Lightness and chroma
+
+The hierarchy under "Syntax" above is enforced as `lightness_floor` and `lightness_order` rules; the `type` exception as a `chroma_ratio` rule.
 
 ### Maths constants
 

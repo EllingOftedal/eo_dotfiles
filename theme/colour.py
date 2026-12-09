@@ -122,6 +122,23 @@ def shift_lightness(*, hex_colour: HexColour, amount: float) -> HexColour:
     return lab_to_hex((min(100.0, max(0.0, lightness + amount)), a_axis, b_axis))
 
 
+def lightness(hex_colour: HexColour) -> float:
+    """Return the CIELAB lightness L* (0-100) of a colour."""
+    return hex_to_lab(hex_colour)[0]
+
+
+def chroma(hex_colour: HexColour) -> float:
+    """Return the CIELAB chroma C* of a colour."""
+    _, a_axis, b_axis = hex_to_lab(hex_colour)
+    return math.hypot(a_axis, b_axis)
+
+
+def scale_chroma(*, hex_colour: HexColour, factor: float) -> HexColour:
+    """Return the colour with its Lab chroma multiplied by `factor`, hue and lightness kept."""
+    lab_lightness, a_axis, b_axis = hex_to_lab(hex_colour)
+    return lab_to_hex((lab_lightness, a_axis * factor, b_axis * factor))
+
+
 def mix_in_lab(*, start: HexColour, end: HexColour, fraction: float) -> HexColour:
     """Return the colour `fraction` of the way from `start` to `end`, interpolated in Lab."""
     start_lab = hex_to_lab(start)

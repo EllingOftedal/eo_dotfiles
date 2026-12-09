@@ -70,13 +70,26 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Function</string>
+			<string>Function call, builtin function, decorator</string>
 			<key>scope</key>
-			<string>entity.name.function, support.function, variable.function, meta.function-call</string>
+			<string>support.function, variable.function, meta.function-call, meta.annotation, entity.name.decorator, punctuation.definition.annotation, entity.name.function.decorator</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
 				<string>@@{syntax_function}</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Function definition</string>
+			<key>scope</key>
+			<string>entity.name.function</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{syntax_function}</string>
+				<key>fontStyle</key>
+				<string>bold</string>
 			</dict>
 		</dict>
 		<dict>
@@ -92,9 +105,22 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Type, decorator, builtin</string>
+			<string>Docstring</string>
 			<key>scope</key>
-			<string>entity.name.type, entity.name.class, entity.other.inherited-class, support.type, support.class, storage.type.class, meta.annotation, entity.name.decorator, punctuation.definition.annotation, support.function.builtin</string>
+			<string>string.quoted.docstring, comment.block.documentation, string.quoted.docstring punctuation.definition.string</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{syntax_string_doc}</string>
+				<key>fontStyle</key>
+				<string>italic</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Type usage and builtin type</string>
+			<key>scope</key>
+			<string>support.type, support.class, entity.other.inherited-class, storage.type.class</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
@@ -103,9 +129,22 @@
 		</dict>
 		<dict>
 			<key>name</key>
+			<string>Class definition</string>
+			<key>scope</key>
+			<string>entity.name.type, entity.name.class</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{syntax_type}</string>
+				<key>fontStyle</key>
+				<string>bold</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
 			<string>Number and constant</string>
 			<key>scope</key>
-			<string>constant.numeric, constant.language, constant.character, constant.other</string>
+			<string>constant.numeric, constant.language, constant.character, constant.other, variable.other.constant</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
@@ -116,11 +155,37 @@
 			<key>name</key>
 			<string>Variable</string>
 			<key>scope</key>
-			<string>variable, variable.parameter, entity.name.variable</string>
+			<string>variable, entity.name.variable</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
 				<string>@@{fg}</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Parameter</string>
+			<key>scope</key>
+			<string>variable.parameter</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{syntax_parameter}</string>
+				<key>fontStyle</key>
+				<string>italic</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>self and cls</string>
+			<key>scope</key>
+			<string>variable.language</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{syntax_builtin_var}</string>
+				<key>fontStyle</key>
+				<string>italic</string>
 			</dict>
 		</dict>
 		<dict>

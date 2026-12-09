@@ -13,8 +13,8 @@ ANSI_NORMAL_SOURCE_ROLES: tuple[str, ...] = (
     "error",
     "ok",
     "warn",
-    "info",
-    "ansi_mauve",
+    "syntax_function",
+    "syntax_parameter",
     "route",
     "fg",
 )
@@ -29,7 +29,8 @@ def derive_ansi_colours(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
     """Derive the 16 terminal colours as `ansi_0` to `ansi_15`.
 
     What: slots 0-7 are roles, slot 8 is the Lab midpoint of `fg_muted` and `fg_dim`,
-    slots 9-15 are slots 1-7 with more Lab lightness.
+    slots 9-15 are slots 1-7 with more Lab lightness. Blue is the function azure and
+    magenta the parameter mauve, so each hue means the same in the terminal and the editor.
     How: the mapping is fixed in `ANSI_NORMAL_SOURCE_ROLES`; `frontier` is not in it.
     Why: command-line tools colour their output through these slots, and keeping orange
     out of them is what stops arbitrary tools from diluting the meaning of `frontier`.

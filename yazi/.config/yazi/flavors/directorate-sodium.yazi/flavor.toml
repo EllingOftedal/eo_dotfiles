@@ -68,7 +68,7 @@ tbl_col = { fg = "#5fd3a6" }
 tbl_cell = { fg = "#c8d6ce", bg = "#1d3a30" }
 
 [notify]
-title_info = { fg = "#6fa8dc" }
+title_info = { fg = "#8c94f2" }
 title_warn = { fg = "#e8c547" }
 title_error = { fg = "#e0574f" }
 

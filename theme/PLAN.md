@@ -774,3 +774,58 @@ Scope: M3. Verdict: Approve. No Medium or High findings. The "From the Architect
 - Follow-up from the Architect's pasted plugin sources (2026-12-09). Confirmed: catppuccin types `custom_highlights` as a function or a table (`types.lua:44`) and has `term_colors`; lualine re-runs its setup on `ColorScheme` (`lualine.lua:279`), which is what `:ThemeReload` relies on; LazyVim's catppuccin spec is a plain `opts` table, so the deep merge in `colorscheme.lua` keeps its integrations. Found: catppuccin's default `styles.conditionals` is italic and its styles are merged into pinned groups, so `styles.conditionals = {}` is now set; only comments are italic. Still [U]: `color_overrides` (not in the pasted lines) and the visual result.
 - M3 follow-ups: tmux-continuum is not installed (`~/.tmux/plugins/tmux-continuum` does not exist), so the `status-right` question is moot for now. delta is not installed. The Starship git segment renders in the Architect's prompt (`feature/color-palette !2`).
 
+- M6 inputs from the Architect (2026-12-09): `bootctl status` reports `Secure Boot: disabled`, so the enrolled-checksum panic (R2-2) does not apply on this machine today; `INSTALL.md` keeps step 0 as a check because that can change. The greetd command is `tuigreet --time --remember --remember-session --cmd niri-session` (`/etc/greetd/config.toml:11`); the install note shows that line with `--theme` added.
+
+### Syntax revision (Architect feedback, 2026-12-09)
+
+Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.
+
+Palette changes (all validated; 88 rules, 0 failed):
+
+| Role | Before | After | Note |
+|---|---|---|---|
+| `syntax_function` | `#a8e6cf` | `#5cb2ff` | azure; L* 70.4 |
+| `syntax_type` | `#7fb4c9` | `#ffd4ac` | the Architect proposed `#f2b884`, which is ΔE 13.8 from `frontier`; `#ffd4ac` is the closest same-hue value that clears 20 (20.4), L* 87.6, chroma 28 against `frontier` 76.5 |
+| `syntax_number` | `#cfa07e` | `#e89aae` | rose |
+| `syntax_string` | `#c2b280` | `#c9b98c` | |
+| `syntax_parameter` | new | `#c9a0dc` | italic |
+| `syntax_string_doc` | new | `#9c9478` | italic |
+| `syntax_builtin_var` | new | `#8fa69c` | italic |
+| `info` | `#6fa8dc` | `#8c94f2` | indigo; the "changed" diff tint follows it |
+| ANSI 4 / 12 | `info` | `syntax_function` / `#76c8ff` | |
+| ANSI 5 / 13 | `#b294bb` | `syntax_parameter` / `#e0b6f3` | the off-palette `[ansi] mauve` role is removed |
+
+New rule kinds in `[validation]`: a per-entry `minimum` for separation (20 for `type`/`frontier`), `lightness_floor`, `lightness_order` and `chroma_ratio`. Deviations: D5 (mauve) is superseded; the ANSI mapping in the brief's rule 5 changes for slots 4, 5, 12 and 13; rule 1 gains the `type` exception.
+
+Still owed: the `:Inspect` table. It needs the Architect's Neovim (plugins and language server); the script is in the scratch directory. Until then the LSP groups are pinned from the standard semantic-token names, unconfirmed for basedpyright.
+
+#### `:Inspect` findings (Architect's Neovim, `theme/validate.py`, 2026-12-09)
+
+Language servers attached: `ruff` and `pyright`. Neither sends semantic tokens, so every token is coloured by Treesitter alone; the `@lsp.*` pins only take effect with a server such as basedpyright. The last capture listed wins.
+
+| Token | Treesitter captures (last wins) | Role and style |
+|---|---|---|
+| function or method definition name | `@function` | `function`, bold |
+| function call | `@function.call` | `function` |
+| builtin call (`float(`) | `@type.builtin`, `@function.call`, `@function.builtin` | `function` |
+| decorator (`@property`) | `@attribute`, `@attribute.builtin` | `function` |
+| decorator call (`@dataclass(...)`) | `@function.call`, `@attribute` | `function` |
+| class definition name | `@type` (same as a usage) | `type`; bold needs the added query, see below |
+| type usage, imported type | `@type` | `type` |
+| builtin type (`str`, `float` in annotations) | `@type`, `@type.builtin` | `type` |
+| class call (`ContrastRule(`) | `@type`, `@function.call`, `@constructor` | `type` |
+| parameter in a signature | `@variable.parameter` | `parameter`, italic |
+| keyword-argument name in a call | `@variable.parameter` | `parameter`, italic |
+| parameter used in a body | `@variable` only | `fg`; cannot be told apart without semantic tokens |
+| `self` | `@variable.builtin` | `builtin_var`, italic |
+| attribute access | `@variable.member` | `fg` |
+| module name | `@module` | `fg_dim` |
+| string / number | `@string` / `@number` | `string` / `number` |
+
+Consequences:
+
+- Class definitions and usages share `@type`, so `after/queries/python/highlights.scm` adds `@type.definition` for the definition name, which the theme makes bold. [U]: not testable in the sandbox (no Python parser).
+- `:ThemeToggleParameterUsages` has no visible effect under pyright; it needs a semantic-token server.
+- The colours in the report were stock catppuccin mocha: that session was running a stale compiled cache, and the palette only showed after a restart and `:CatppuccinCompile`. The assumption in the M4 notes that a table-form `custom_highlights` makes catppuccin recompile by itself is therefore wrong or insufficient. Fix: `compile_path` is now keyed on a digest of the colours, so each palette has its own cache directory.
+- Docstrings, ALL_CAPS constants and `None` were not in the inspected set; they are pinned by their standard captures (`@string.documentation`, `@constant`, `@constant.builtin`).
+

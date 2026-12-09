@@ -17,7 +17,7 @@ fg_muted  = "#5a7068"  # comments, placeholders, inactive labels
 
 [accent]
 accent_primary   = "#5fd3a6"  # identity: headers, prompt path, logos, keywords
-accent_secondary = "#c2b280"  # sand: quiet secondary emphasis, strings
+accent_secondary = "#c2b280"  # sand: quiet secondary emphasis
 
 [path]  # pathfinding states: each has one fixed meaning everywhere
 frontier = "#ff8a2a"  # ACTIVE NOW: focus ring, cursor, current match, mode indicator
@@ -28,22 +28,23 @@ visited  = "#2f7f70"  # SEEN, NOT ACTIVE: occupied workspaces, where focus retur
 ok    = "#9ccf7a"
 warn  = "#e8c547"  # keep yellow-leaning: must never be confused with frontier
 error = "#e0574f"
-info  = "#6fa8dc"
+info  = "#8c94f2"  # indigo: kept clear of the function azure
 hint  = "#8fa69c"
 
 [syntax]  # exposed to templates as syntax_keyword, syntax_function, ...
-keyword  = "#5fd3a6"
-function = "#a8e6cf"
-string   = "#c2b280"
-type     = "#7fb4c9"  # also decorators, builtins
-number   = "#cfa07e"  # also constants (True/None)
-comment  = "#5a7068"  # italic
-
-[ansi]  # exposed as ansi_mauve; the 16 terminal colours are derived in theme/derive.py
-mauve = "#b294bb"  # off-palette: no role is magenta, but terminals need slot 5
+keyword     = "#5fd3a6"  # same as accent_primary
+function    = "#5cb2ff"  # azure: definitions bold; calls, builtin functions and decorators regular
+type        = "#ffd4ac"  # pale apricot: class definitions bold; usages and builtin types regular.
+                         # The one orange-leaning colour besides frontier; see the type/frontier rules.
+parameter   = "#c9a0dc"  # mauve, italic: parameters in definitions, keyword names in calls
+number      = "#e89aae"  # pale rose: numbers and constants (None, True, ALL_CAPS)
+string      = "#c9b98c"  # sand, dimmer than fg
+string_doc  = "#9c9478"  # docstrings: dimmer sand, italic; recedes behind code
+builtin_var = "#8fa69c"  # self/cls, italic; never a status colour
+comment     = "#5a7068"  # italic, lowest
 
 [validation]
-# CIEDE2000 threshold for every separation rule.
+# CIEDE2000 threshold for every separation rule that does not set its own `minimum`.
 minimum_delta_e = 12.0
 
 # WCAG contrast. `adjust` names the side a suggested nudge moves (default: foreground).
@@ -57,15 +58,57 @@ contrast = [
     { foreground = "bg",       background = "route",     minimum = 4.5, adjust = "background" },
     { foreground = "bg",       background = "frontier",  minimum = 4.5, adjust = "background" },
     { foreground = "fg_muted", background = "selection", minimum = 3.0, required = false },
+    # Every syntax role is readable on the background and on the cursorline.
+    { foreground = "syntax_keyword", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_keyword", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_function", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_function", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_type", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_type", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_parameter", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_parameter", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_number", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_number", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_string", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_string", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_string_doc", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_string_doc", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_builtin_var", background = "bg", minimum = 4.5 },
+    { foreground = "syntax_builtin_var", background = "surface", minimum = 4.5 },
+    { foreground = "syntax_comment", background = "bg", minimum = 3.0 },
+    { foreground = "syntax_comment", background = "surface", minimum = 3.0 },
 ]
 
 # Each entry checks every role in `first` against every role in `second`.
 # A suggested nudge moves the `second` role.
 separation = [
     # Design rule 3: status colours never share a hue with path colours.
-    # Includes the brief's frontier/warn and ok/route pairs.
     { first = ["frontier", "route", "visited"], second = ["ok", "warn", "error", "info", "hint"] },
     { first = ["accent_primary"], second = ["route", "ok", "visited"] },
-    { first = ["syntax_string", "frontier"], second = ["syntax_number"] },
-    { first = ["info"], second = ["syntax_type"], required = false },
+    # Design rule 1, amended: type may lean orange only while it stays far from frontier.
+    { first = ["frontier"], second = ["syntax_type"], minimum = 20.0 },
+    { first = ["frontier"], second = ["syntax_number"] },
+    { first = ["warn", "syntax_function", "info", "syntax_number"], second = ["syntax_type"] },
+    { first = ["info", "route", "fg"], second = ["syntax_function"] },
+    { first = ["error", "syntax_string"], second = ["syntax_number"] },
+    { first = ["syntax_string", "syntax_number", "error"], second = ["syntax_parameter"] },
+    { first = ["syntax_string"], second = ["syntax_type"], required = false },
+]
+
+# Lightness hierarchy (CIELAB L*), so separation does not rely on hue alone.
+# Code roles stay in the bright band.
+lightness_floor = [
+    { roles = ["fg", "syntax_keyword", "syntax_function", "syntax_type", "syntax_parameter", "syntax_number"], minimum = 70.0 },
+]
+# `lighter` must exceed `darker` by at least `margin`. A suggested nudge darkens `darker`.
+lightness_order = [
+    { lighter = "fg",                 darker = "syntax_string",      margin = 5.0 },
+    { lighter = "syntax_string",      darker = "syntax_string_doc",  margin = 7.0 },
+    { lighter = "syntax_string",      darker = "syntax_builtin_var", margin = 7.0 },
+    { lighter = "syntax_string_doc",  darker = "syntax_comment",     margin = 10.0 },
+    { lighter = "syntax_builtin_var", darker = "syntax_comment",     margin = 10.0 },
+]
+# `stronger` must have at least `minimum_ratio` times the CIELAB chroma of `weaker`.
+chroma_ratio = [
+    { stronger = "frontier", weaker = "syntax_type", minimum_ratio = 2.0 },
 ]
