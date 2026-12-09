@@ -42,6 +42,10 @@ function M.highlights()
     CursorLine = { bg = r.surface },
     LineNr = { fg = r.fg_muted },
     WinSeparator = { fg = r.line },
+    -- Indent guides (snacks.indent) are chrome: hairlines, and the current scope is "seen".
+    SnacksIndent = { fg = r.line },
+    SnacksIndentScope = { fg = r.visited },
+    SnacksIndentChunk = { fg = r.visited },
     FloatBorder = { fg = r.line },
     Pmenu = { fg = r.fg, bg = r.surface },
     PmenuSel = { fg = r.fg, bg = r.selection },
@@ -52,6 +56,8 @@ function M.highlights()
     --   definition names (function, class): role colour + bold
     --   body (keyword, type usage, parameter, number): role colour
     --   strings recede (dimmer than fg); docstrings, self/cls and comments recede further.
+    -- Italic means one thing: a name that is a parameter (definition, keyword argument, field
+    -- declaration) or one the language provides (self, cls, builtin types). Plus comments.
     Comment = { fg = r.syntax_comment, style = { "italic" } },
     String = { fg = r.syntax_string },
     Character = { fg = r.syntax_string },
@@ -74,12 +80,15 @@ function M.highlights()
 
     -- Treesitter.
     ["@string"] = { fg = r.syntax_string },
-    ["@string.documentation"] = { fg = r.syntax_string_doc, style = { "italic" } },
+    ["@string.documentation"] = { fg = r.syntax_string_doc }, -- upright: colour alone recedes
     ["@function"] = { fg = r.syntax_function, style = { "bold" } }, -- definitions
     ["@function.method"] = { fg = r.syntax_function, style = { "bold" } },
     ["@function.call"] = { fg = r.syntax_function },
     ["@function.method.call"] = { fg = r.syntax_function },
-    ["@function.builtin"] = { fg = r.syntax_function },
+    -- `str(...)`, `float(...)` are captured as @type.builtin first, then as @function.builtin.
+    -- Neovim merges the styles of stacked captures, so the builtin-type italic would leak
+    -- into the call. `nocombine` makes this group replace what is below it.
+    ["@function.builtin"] = { fg = r.syntax_function, style = { "nocombine" } },
     ["@function.macro"] = { fg = r.syntax_function },
     ["@attribute"] = { fg = r.syntax_function }, -- decorators
     ["@attribute.builtin"] = { fg = r.syntax_function },
@@ -98,6 +107,12 @@ function M.highlights()
     ["@variable"] = { fg = r.fg },
     ["@variable.member"] = { fg = r.fg },
     ["@property"] = { fg = r.fg },
+    -- Annotated fields in a class body (after/queries/python/highlights.scm). With kw_only
+    -- dataclasses each field is the keyword written at call sites, so it shares that colour.
+    ["@variable.member.declaration"] = {
+      fg = r.syntax_parameter,
+      style = vim.g.directorate_field_upright and {} or { "italic" },
+    },
     ["@variable.parameter"] = { fg = r.syntax_parameter, style = { "italic" } },
     ["@variable.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } }, -- self, cls
     ["@module"] = { fg = r.fg_dim },
@@ -179,8 +194,8 @@ function M.catppuccin_opts()
   return {
     flavour = "mocha",
     term_colors = false, -- set from the palette in M.set_terminal_colours()
-    -- Only comments are italic (theme/SPEC.md). catppuccin italicises conditionals by default,
-    -- and merges its own styles into pinned groups that do not set one.
+    -- catppuccin italicises conditionals by default, and merges its own styles into pinned
+    -- groups that do not set one. Which groups are italic is decided in M.highlights().
     styles = { comments = { "italic" }, conditionals = {} },
     color_overrides = { mocha = vim.deepcopy(palette().catppuccin) },
     custom_highlights = M.highlights(),

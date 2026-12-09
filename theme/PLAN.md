@@ -812,6 +812,15 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Limine fragment installed by the Architect (2026-12-10) with the step 3 script: the diff showed the nine lines added at the top and nothing else, and the machine rebooted normally. ESP is `/dev/nvme0n1p1`. So Limine accepts the options above existing global options. Not reported yet: whether the menu shows the colours, and whether they survive a limine-snapper-sync rewrite.
 - Side effect to know: VT slot 0 is `surface`, so with the VT palette the console background is `surface` and the tuigreet container does not stand apart from it.
 
+### Neovim feedback round 3 (Architect, 2026-12-10)
+
+- The Python server is pyright (`lua/plugins/lsp.lua`, `mason.lua`), which sends no semantic tokens; the earlier `:Inspect` report shows Treesitter captures only. All four points are therefore decided at Treesitter level. The `@lsp.*` pins stay for a later switch to basedpyright.
+- Field declarations: new capture `@variable.member.declaration` in `after/queries/python/highlights.scm` for annotated assignments directly in a class body (lower-case names), priority 130. Mapped to `parameter`, italic by default; `:ThemeToggleFieldItalics` switches to upright. Attribute access stays `fg`. A query override was chosen over semantic tokens because there are none, and because a `declaration` modifier would not separate class fields from other variable declarations.
+- Italics: docstrings are upright (SPEC, palette comment, Neovim, and the tmTheme used by bat, delta and Yazi). Builtin calls: `str(...)` is captured as `@type.builtin` (italic) and then `@function.builtin`; Neovim merges styles of stacked highlights. Verified headlessly with `nvim__inspect_cell`: an italic highlight under a plain one renders italic; with `nocombine` on the upper one it renders upright with the upper colour. `@function.builtin` now carries `nocombine`. [U]: that catppuccin passes `nocombine` through its `style` list; the query against the real Python parser (not readable in the sandbox).
+- Indent guides: snacks.indent (the only indent plugin in `lazy-lock.json`). `SnacksIndent` = `line`, `SnacksIndentScope` and `SnacksIndentChunk` = `visited`. [U]: group names are from memory of snacks.nvim, not read from the plugin.
+- Mauve density: `parameter` unchanged (CIELAB chroma 35.8). Candidates measured, not applied: chroma x0.85 keeps every separation above 12 (closest: `number` 14.7) and contrast 8.57 on `bg`; x0.75 gives `number` 14.3. A palette change would also make the installed Limine fragment and console palette stale (ANSI 5 and 13 derive from `parameter`).
+- Open: whether comments stay italic. The feedback's italic list does not name them; they are unchanged.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

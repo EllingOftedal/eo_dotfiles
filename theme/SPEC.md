@@ -59,12 +59,12 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 | Role | Used for | Style |
 |---|---|---|
 | `keyword` | keywords (same value as `accent_primary`) | regular |
-| `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls |
+| `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls (including calls of builtin types such as `str(...)`) |
 | `type` | class names and type usages | bold on class definitions, regular elsewhere |
-| `parameter` | parameters in definitions, keyword-argument names in calls | italic |
+| `parameter` | parameters in definitions, keyword-argument names in calls, annotated field declarations in a class body | italic |
 | `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
 | `string` | strings | regular |
-| `string_doc` | docstrings | italic |
+| `string_doc` | docstrings | regular |
 | `builtin_var` | names the language provides: `self`, `cls`, builtin types (`str`, `int`) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
 | `comment` | comments | italic |
 
@@ -75,6 +75,8 @@ Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
 3. `string` is at least 5 L* below `fg`.
 4. `string_doc` and `builtin_var` are at least 7 L* below `string`.
 5. `comment` is at least 10 L* below those.
+
+Italic is reserved for names that are parameters (`parameter`) or that the language provides (`builtin_var`), and for comments. Docstrings are upright: their colour alone makes them recede. Attribute access (`self.x`) stays `fg`.
 
 Names you define stand out (bold definitions, full colour); names the language provides recede. Builtin function calls such as `float(...)` stay `function`.
 

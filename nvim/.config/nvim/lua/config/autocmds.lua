@@ -41,3 +41,8 @@ vim.api.nvim_create_user_command("ThemeToggleParameterUsages", function()
   require("theme").reload()
   vim.notify("parameter usages in bodies: " .. (vim.g.directorate_parameter_usages and "mauve italic" or "plain fg"))
 end, { desc = "Compare the two parameter-usage styles" })
+vim.api.nvim_create_user_command("ThemeToggleFieldItalics", function()
+  vim.g.directorate_field_upright = not vim.g.directorate_field_upright
+  require("theme").reload()
+  vim.notify("field declarations: mauve " .. (vim.g.directorate_field_upright and "upright" or "italic"))
+end, { desc = "Compare italic and upright field declarations" })
