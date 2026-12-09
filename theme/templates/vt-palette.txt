@@ -1,0 +1,5 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/vt-palette.txt
+# The last line is a set of kernel parameters that give the Linux console the
+# derived 16-colour palette. Install: system-arch/INSTALL.md
+vt.default_red=@@{ansi_0_red},@@{ansi_1_red},@@{ansi_2_red},@@{ansi_3_red},@@{ansi_4_red},@@{ansi_5_red},@@{ansi_6_red},@@{ansi_7_red},@@{ansi_8_red},@@{ansi_9_red},@@{ansi_10_red},@@{ansi_11_red},@@{ansi_12_red},@@{ansi_13_red},@@{ansi_14_red},@@{ansi_15_red} vt.default_grn=@@{ansi_0_green},@@{ansi_1_green},@@{ansi_2_green},@@{ansi_3_green},@@{ansi_4_green},@@{ansi_5_green},@@{ansi_6_green},@@{ansi_7_green},@@{ansi_8_green},@@{ansi_9_green},@@{ansi_10_green},@@{ansi_11_green},@@{ansi_12_green},@@{ansi_13_green},@@{ansi_14_green},@@{ansi_15_green} vt.default_blu=@@{ansi_0_blue},@@{ansi_1_blue},@@{ansi_2_blue},@@{ansi_3_blue},@@{ansi_4_blue},@@{ansi_5_blue},@@{ansi_6_blue},@@{ansi_7_blue},@@{ansi_8_blue},@@{ansi_9_blue},@@{ansi_10_blue},@@{ansi_11_blue},@@{ansi_12_blue},@@{ansi_13_blue},@@{ansi_14_blue},@@{ansi_15_blue}

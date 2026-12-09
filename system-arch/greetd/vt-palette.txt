@@ -1,0 +1,5 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/vt-palette.txt
+# The last line is a set of kernel parameters that give the Linux console the
+# derived 16-colour palette. Install: system-arch/INSTALL.md
+vt.default_red=19,224,156,232,114,201,63,200,116,249,178,255,138,224,93,222 vt.default_grn=32,87,207,197,196,160,216,214,139,109,230,219,218,182,239,237 vt.default_blu=27,79,122,71,255,220,224,206,130,98,143,93,255,243,247,228

@@ -80,3 +80,21 @@ template = "waybar-theme.css"
 output = "waybar/.config/waybar/theme.css"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
+
+[limine]
+template = "limine-theme.conf"
+output = "system-arch/limine/theme.conf"
+environment = "arch"
+manual_install = "see system-arch/INSTALL.md"
+
+[tuigreet]
+template = "tuigreet-theme.txt"
+output = "system-arch/greetd/tuigreet-theme.txt"
+environment = "arch"
+manual_install = "see system-arch/INSTALL.md"
+
+[vt-palette]
+template = "vt-palette.txt"
+output = "system-arch/greetd/vt-palette.txt"
+environment = "arch"
+manual_install = "see system-arch/INSTALL.md"

@@ -8,6 +8,8 @@ from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import HexColour, hex_to_rgb_bytes
 
+FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_red", "_green", "_blue")
+
 THEME_DIRECTORY = Path(__file__).parent
 REPOSITORY_ROOT = THEME_DIRECTORY.parent
 DEFAULT_REGISTRY_PATH = THEME_DIRECTORY / "targets.toml"
@@ -78,8 +80,9 @@ def load_targets(*, registry_path: Path = DEFAULT_REGISTRY_PATH) -> list[Target]
 def build_context(*, theme_name: str, colours: dict[str, HexColour]) -> dict[str, str]:
     """Build the substitution context for templates.
 
-    What: every colour under three names: `role` (`#rrggbb`), `role_hex` (`rrggbb`) and
-    `role_rgb` (`r, g, b` in decimal), plus `theme_name`.
+    What: every colour as `role` (`#rrggbb`), `role_hex` (`rrggbb`), `role_rgb`
+    (`r, g, b` in decimal) and one decimal channel each as `role_red`, `role_green`
+    and `role_blue`, plus `theme_name`.
     How: `colours` holds the palette roles and the derived colours in one namespace.
     Why: apps disagree on colour syntax; offering the formats here keeps the choice of
     format in each template, next to the app's own syntax.
@@ -90,6 +93,9 @@ def build_context(*, theme_name: str, colours: dict[str, HexColour]) -> dict[str
         context[colour_name] = hex_colour
         context[f"{colour_name}_hex"] = hex_colour.removeprefix("#")
         context[f"{colour_name}_rgb"] = f"{red}, {green}, {blue}"
+        context[f"{colour_name}_red"] = str(red)
+        context[f"{colour_name}_green"] = str(green)
+        context[f"{colour_name}_blue"] = str(blue)
     return context
 
 
@@ -105,5 +111,7 @@ def find_unused_roles(*, targets: list[Target], roles: set[str], consumed: set[s
     for target in targets:
         template = ThemeTemplate(target.template.read_text(encoding="utf-8"))
         for identifier in template.get_identifiers():
-            referenced.add(identifier.removesuffix("_hex").removesuffix("_rgb"))
+            for suffix in FORMAT_SUFFIXES:
+                identifier = identifier.removesuffix(suffix)
+            referenced.add(identifier)
     return sorted(roles - referenced - consumed)

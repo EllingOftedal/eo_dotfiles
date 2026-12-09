@@ -1,0 +1,184 @@
+# Installing the system fragments (Arch)
+
+The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped.
+
+| File | Goes into | Covered by Snapper |
+|---|---|---|
+| `greetd/tuigreet-theme.txt` | `/etc/greetd/config.toml` | yes |
+| `greetd/vt-palette.txt` | the kernel command line | depends on where it is defined |
+| `limine/theme.conf` | `/boot/limine.conf` | **no**: `/boot` is the FAT32 ESP |
+
+Every command assumes the repository is at `~/dotfiles`. Lines in the rendered files that start with `#` are comments; the payload of the two `greetd/` files is their last line.
+
+## Before anything: one snapshot
+
+```bash
+sudo snapper -c root create -d "before theme system fragments"
+```
+
+This covers `/etc`. It does not cover `/boot`. Taking it makes limine-snapper-sync rewrite `/boot/limine.conf`, which is why it comes first: wait until that is done (a few seconds; `systemctl status limine-snapper-sync` shows it idle) before part 3.
+
+## Part 1: tuigreet theme
+
+tuigreet draws on the Linux console, which has 16 colours. The theme therefore names console slots, not colours. Without part 2 the slots keep the kernel's stock colours; with part 2 they are the theme's.
+
+| Component | Slot | Role after part 2 |
+|---|---|---|
+| `container` | black | `surface` |
+| `border` | green | `ok` |
+| `text`, `input` | white | `fg` |
+| `prompt` | cyan | `route` |
+| `time`, `action` | dark gray | the dim neutral between `fg_muted` and `fg_dim` |
+| `button` | yellow | `warn` |
+
+There is no `frontier` here: design rule 5 keeps it out of the 16 slots.
+
+1. Preview it in a terminal, without root. `--mock` fakes the login, so nothing is sent to greetd. The colours here are your terminal's 16, which are the same palette:
+
+   ```bash
+   TUIGREET_THEME="$(tail -n 1 ~/dotfiles/system-arch/greetd/tuigreet-theme.txt)" tuigreet --time --mock
+   ```
+
+2. Back up and print the theme string:
+
+   ```bash
+   sudo cp /etc/greetd/config.toml /etc/greetd/config.toml.bak
+   tail -n 1 ~/dotfiles/system-arch/greetd/tuigreet-theme.txt
+   ```
+
+3. Edit `/etc/greetd/config.toml` (`sudoedit /etc/greetd/config.toml`). The original line is:
+
+   ```toml
+   command = "tuigreet --time --remember --remember-session --cmd niri-session"
+   ```
+
+   Put the theme in front as an environment variable, with the printed string in single quotes. Do not use `--theme`:
+
+   ```toml
+   command = "env TUIGREET_THEME='<string from step 2>' tuigreet --time --remember --remember-session --cmd niri-session"
+   ```
+
+4. It takes effect at the next greeter start: log out, or `sudo systemctl restart greetd` (this ends the running session).
+
+Why not `--theme`: in tuigreet 0.11.2 the flag is accepted but has no effect. `tuigreet --theme '<string>' --dump-config` prints an empty `[theme]` table, while the same string in `TUIGREET_THEME` fills it and keeps the other flags. A `[theme]` table in `/etc/tuigreet/config.toml` also works, but with a config file the dump no longer showed `--time` or `--cmd`, so that route is not used.
+
+Roll back: if the greeter does not come up, switch to another console with Ctrl+Alt+F2, log in, then
+
+```bash
+sudo cp /etc/greetd/config.toml.bak /etc/greetd/config.toml
+sudo systemctl restart greetd
+```
+
+Not verified: that greetd passes the `command` line through a shell, which the quotes and `env` prefix rely on. If the greeter fails to start with this line, that is the first thing to suspect.
+
+## Part 2 (optional): console palette
+
+`greetd/vt-palette.txt` holds three kernel parameters (`vt.default_red`, `vt.default_grn`, `vt.default_blu`) that give every Linux console the derived 16-colour palette. It changes the greeter and the text consoles, nothing under niri.
+
+Side effect: slot 0 is `surface`, and the console background is slot 0, so the console background becomes `surface`, not `bg`.
+
+Where the kernel command line is defined on this machine is not verified (the files are not readable from the sandbox this was written in). Find out first:
+
+```bash
+cat /proc/cmdline
+grep -n "cmdline" /boot/limine.conf
+ls /etc/kernel/cmdline 2>/dev/null
+grep -n "KERNEL_CMDLINE" /etc/default/limine
+```
+
+- If `/etc/kernel/cmdline` exists or `KERNEL_CMDLINE` is set, the command line is generated: append the last line of `vt-palette.txt` there and regenerate the entries with the tool that owns them. Editing `limine.conf` directly would be overwritten.
+- Otherwise (both print nothing; this was the result on 2026-12-10) it is written directly in the `cmdline:` lines of `/boot/limine.conf`: append the parameters to each one during part 3, under the same backup and lock.
+
+Roll back: remove the three parameters again. A wrong value costs colours, not the boot: the kernel ignores a malformed `vt.default_*` list.
+
+## Part 3: Limine
+
+`limine/theme.conf` is a fragment of global options: the terminal palette, foreground and background, and the colours of the branding and help lines. Limine has no include mechanism, so the lines are copied into `/boot/limine.conf`.
+
+`interface_help_colour_bright` (the countdown digit) is set to `fg` so that Limine does not derive an off-palette colour for it.
+
+### Step 0: Secure Boot
+
+```bash
+bootctl status | grep -i "secure boot"
+```
+
+On 2026-12-09 this printed `Secure Boot: disabled`. Check again every time.
+
+If Secure Boot is **enabled** and a config checksum is enrolled in the Limine EFI executable, any change to `limine.conf` makes Limine panic at boot, and the boot-time editor is disabled (`/usr/share/doc/limine/USAGE.md`). In that case either do not install the fragment, or re-enrol the checksum after step 3 with `limine enroll-config` (see `/usr/share/doc/limine/FAQ.md`) before rebooting.
+
+### Step 1: note the ESP and look at the current file
+
+```bash
+findmnt /boot
+sudo grep -n -E "^(term_|interface_.*colou?r)" /boot/limine.conf
+```
+
+Write down the device from `findmnt` (for example `/dev/nvme0n1p1`); the live-USB recovery needs it. If the `grep` prints lines, those settings exist already and step 3 replaces them.
+
+### Step 2: back up twice
+
+Snapper does not cover `/boot`, so these two copies are the only way back.
+
+```bash
+sudo cp /boot/limine.conf /boot/limine.conf.bak
+sudo cp /boot/limine.conf /root/limine.conf.bak
+```
+
+### Step 3: install under the lock
+
+limine-snapper-sync rewrites `limine.conf` on its own schedule. The lock from `/usr/lib/limine/limine-mutex` keeps it out while the file is replaced. The script drops any earlier copy of the fragment's keys, then puts the fragment at the top of the file, which is the global section.
+
+```bash
+FRAGMENT="$HOME/dotfiles/system-arch/limine/theme.conf"
+sudo bash -c '
+  set -e
+  source /usr/lib/limine/limine-mutex
+  mutex_lock "theme-install"
+  keys="^(term_palette|term_palette_bright|term_background|term_foreground|term_background_bright|term_foreground_bright|interface_branding_colou?r|interface_help_colou?r|interface_help_colou?r_bright):"
+  { grep -v "^#" "$1"; grep -v -E "$keys" /boot/limine.conf.bak; } > /boot/limine.conf.new
+  mv /boot/limine.conf.new /boot/limine.conf
+  mutex_unlock
+' _ "$FRAGMENT"
+```
+
+Check the result before rebooting:
+
+```bash
+sudo diff /boot/limine.conf.bak /boot/limine.conf
+```
+
+The diff must show only the fragment's lines added at the top (and, if step 1 printed any, those old lines removed). Every menu entry must be unchanged.
+
+### Step 4: re-enrol if step 0 said so, then reboot
+
+### Recovery
+
+From the running system:
+
+```bash
+sudo bash -c 'source /usr/lib/limine/limine-mutex; mutex_lock "theme-restore"; cp /boot/limine.conf.bak /boot/limine.conf; mutex_unlock'
+```
+
+If the machine does not boot: boot a live USB, then, with the device noted in step 1,
+
+```bash
+mount /dev/<esp-partition> /mnt
+cp /mnt/limine.conf.bak /mnt/limine.conf
+umount /mnt
+reboot
+```
+
+If the device was not noted, `lsblk -f` shows the ESP as the `vfat` partition. The second copy in `/root` is on the Btrfs root, for the case where the ESP copy is lost.
+
+The boot-time editor is not a recovery path: it is disabled under Secure Boot with an enrolled config, and it is not verified that it can remove global options.
+
+Not verified:
+
+- How Limine treats a malformed colour value. The options are cosmetic, so outside the enrolled-checksum case a bad value is expected to cost colours, not the boot.
+- That limine-snapper-sync keeps global options when it rewrites the file. If the colours disappear after a snapshot, it does not.
+- Which of two duplicate keys Limine uses, which is why step 3 removes the old ones.
+
+## After a palette change
+
+Re-render (`python -B -m theme render`), then repeat the parts whose file changed. `tuigreet-theme.txt` only changes if the template does, since it names slots.

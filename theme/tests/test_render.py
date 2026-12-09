@@ -75,12 +75,15 @@ class TemplateTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             ThemeTemplate("@@{no_such_role}").substitute({})
 
-    def test_context_offers_three_formats(self) -> None:
-        """Each colour is available as #rrggbb, rrggbb and decimal r, g, b."""
+    def test_context_offers_every_format(self) -> None:
+        """Each colour is available as #rrggbb, rrggbb, decimal r, g, b and single channels."""
         context = build_context(theme_name="name", colours={"bg": "#0b1210"})
         self.assertEqual(context["bg"], "#0b1210")
         self.assertEqual(context["bg_hex"], "0b1210")
         self.assertEqual(context["bg_rgb"], "11, 18, 16")
+        self.assertEqual(
+            (context["bg_red"], context["bg_green"], context["bg_blue"]), ("11", "18", "16")
+        )
 
 
 class RegistryTests(unittest.TestCase):

@@ -176,7 +176,7 @@ Nudge suggestion: step the offending colour's Lab lightness (contrast) or hue/ch
 
 ### Template context and delimiter
 
-Each role is exposed in the formats apps need: `bg` (`#0b1210`), `bg_hex` (`0b1210`), `bg_rgb` (`11, 18, 16`). Derived values join the same namespace (`ansi_0` … `ansi_15`, `ramp_*`). The choice of format is made in the template.
+Each role is exposed in the formats apps need: `bg` (`#0b1210`), `bg_hex` (`0b1210`), `bg_rgb` (`11, 18, 16`), and single decimal channels `bg_red`, `bg_green`, `bg_blue` (added in M6). Derived values join the same namespace (`ansi_0` … `ansi_15`, `ramp_*`). The choice of format is made in the template.
 
 Templates use a `string.Template` subclass with `delimiter = "@@"`, so placeholders read `@@{frontier}`. Reason: Starship, zsh and fzf files are full of `$`, and GTK CSS uses `@`. Scratch-tested **[V]**: `$directory` and `@define-color` pass through untouched. `substitute` (not `safe_substitute`) is used, so an unknown role is an error.
 
@@ -794,6 +794,22 @@ Scope: M4 and the syntax revision. Verdict: Approve. No Medium or High findings.
 - M3 follow-ups: tmux-continuum is not installed (`~/.tmux/plugins/tmux-continuum` does not exist), so the `status-right` question is moot for now. delta is not installed. The Starship git segment renders in the Architect's prompt (`feature/color-palette !2`).
 
 - M6 inputs from the Architect (2026-12-09): `bootctl status` reports `Secure Boot: disabled`, so the enrolled-checksum panic (R2-2) does not apply on this machine today; `INSTALL.md` keeps step 0 as a check because that can change. The greetd command is `tuigreet --time --remember --remember-session --cmd niri-session` (`/etc/greetd/config.toml:11`); the install note shows that line with `--theme` added.
+
+### Round 8 (M5 review, 2026-12-09)
+
+Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar style is accepted; the `builtin_var` wording from R7-L1 is accepted with no colour change; Waybar and niri confirmed on screen. Still to confirm on screen: mako and fuzzel. The reviewer's M6 note (keep step 0; every `/boot` step with an ESP backup and a live-USB restore) is adopted in `system-arch/INSTALL.md`; checked against `/etc/default/limine` (`ESP_PATH="/boot"`).
+
+### M6 notes (implementer)
+
+- Three rendered fragments: `system-arch/limine/theme.conf`, `system-arch/greetd/tuigreet-theme.txt`, `system-arch/greetd/vt-palette.txt`. Nothing under `/boot` or `/etc` was read or written.
+- The renderer gained single-channel formats (`role_red`, `role_green`, `role_blue`), because `vt.default_*` wants one comma-separated list per channel.
+- Deviation from section 3: `backdrop` is not rendered. `CONFIG.md:139` says it only applies with a centred wallpaper, and there is none.
+- Addition to section 3: `interface_help_colour_bright` is set to `fg`. Unset, Limine derives it by adding `0x55` per channel to the help colour (`CONFIG.md:202`), which is off-palette.
+- Limine format checked against `/usr/share/doc/limine/CONFIG.md`: `key: value`, comments on their own lines, palettes as 8 `;`-separated `RRGGBB`, `term_background` as `TTRRGGBB`.
+- [U]: tuigreet's `--theme` value syntax (upstream README only); where the kernel command line is defined (`/etc/kernel` and pacman are unreadable in the sandbox; `/etc/default/limine` has no `KERNEL_CMDLINE`); whether limine-snapper-sync keeps global options; how Limine handles duplicate keys.
+- Found after the Architect's first install (greeter stayed black and white, 2026-12-10): tuigreet 0.11.2 accepts `--theme` but ignores it. `tuigreet --theme <string> --dump-config` prints an empty `[theme]`; the same string in `TUIGREET_THEME` fills all eight components and keeps `--time`, `--remember` and `--cmd`. `INSTALL.md` now uses `env TUIGREET_THEME='...'` in the greetd command and offers `--mock` as a preview. The `component=colour` syntax is thereby verified. [U]: that greetd runs `command` through a shell. This replaces the `--theme` wording in section 3 and in the M6 inputs note.
+- Kernel command line (Architect, 2026-12-10): `/etc/kernel/cmdline` does not exist and `/etc/default/limine` has no `KERNEL_CMDLINE`, so the `cmdline:` lines in `/boot/limine.conf` are the source.
+- Side effect to know: VT slot 0 is `surface`, so with the VT palette the console background is `surface` and the tuigreet container does not stand apart from it.
 
 ### Syntax revision (Architect feedback, 2026-12-09)
 
