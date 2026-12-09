@@ -118,9 +118,9 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Type usage and builtin type</string>
+			<string>Type usage</string>
 			<key>scope</key>
-			<string>support.type, support.class, entity.other.inherited-class, storage.type.class</string>
+			<string>support.class, entity.other.inherited-class, storage.type.class</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
@@ -177,9 +177,9 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>self and cls</string>
+			<string>Language-provided names: self, cls, builtin types</string>
 			<key>scope</key>
-			<string>variable.language</string>
+			<string>variable.language, support.type</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>

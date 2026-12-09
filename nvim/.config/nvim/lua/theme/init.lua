@@ -80,7 +80,8 @@ function M.highlights()
     ["@attribute"] = { fg = r.syntax_function }, -- decorators
     ["@attribute.builtin"] = { fg = r.syntax_function },
     ["@type"] = { fg = r.syntax_type },
-    ["@type.builtin"] = { fg = r.syntax_type },
+    -- Names the language provides recede; names defined in the code stand out.
+    ["@type.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } },
     ["@type.definition"] = { fg = r.syntax_type, style = { "bold" } },
     ["@constructor"] = { fg = r.syntax_type },
     ["@number"] = { fg = r.syntax_number },
@@ -114,7 +115,7 @@ function M.highlights()
     ["@lsp.type.typeParameter"] = { fg = r.syntax_type },
     ["@lsp.typemod.class.declaration"] = { fg = r.syntax_type, style = { "bold" } },
     ["@lsp.typemod.class.definition"] = { fg = r.syntax_type, style = { "bold" } },
-    ["@lsp.typemod.class.defaultLibrary"] = { fg = r.syntax_type },
+    ["@lsp.typemod.class.defaultLibrary"] = { fg = r.syntax_builtin_var, style = { "italic" } },
     ["@lsp.type.enumMember"] = { fg = r.syntax_number },
     ["@lsp.typemod.variable.readonly"] = { fg = r.syntax_number }, -- ALL_CAPS constants
     ["@lsp.type.property"] = { fg = r.fg },

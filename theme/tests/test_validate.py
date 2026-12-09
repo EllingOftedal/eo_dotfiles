@@ -130,11 +130,11 @@ class SuggestionTests(unittest.TestCase):
         )
 
     def test_type_is_held_away_from_frontier(self) -> None:
-        """The amended rule 1 is encoded: delta E 20 and at most half of frontier's chroma."""
+        """The amended rule 1 is encoded: delta E 16 and at most half of frontier's chroma."""
         palette = load_palette()
         rules = rules_from_table(validation_table=palette.validation_table)
         minimums = {(rule.first, rule.second): rule.minimum_delta_e for rule in rules.separation}
-        self.assertEqual(minimums[("frontier", "syntax_type")], 20.0)
+        self.assertEqual(minimums[("frontier", "syntax_type")], 16.0)
         self.assertIn(
             ("frontier", "syntax_type", 2.0),
             [(rule.stronger, rule.weaker, rule.minimum_ratio) for rule in rules.chroma_ratio],

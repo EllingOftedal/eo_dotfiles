@@ -829,3 +829,10 @@ Consequences:
 - The colours in the report were stock catppuccin mocha: that session was running a stale compiled cache, and the palette only showed after a restart and `:CatppuccinCompile`. The assumption in the M4 notes that a table-form `custom_highlights` makes catppuccin recompile by itself is therefore wrong or insufficient. Fix: `compile_path` is now keyed on a digest of the colours, so each palette has its own cache directory.
 - Docstrings, ALL_CAPS constants and `None` were not in the inspected set; they are pinned by their standard captures (`@string.documentation`, `@constant`, `@constant.builtin`).
 
+#### Second adjustment (Architect decisions, 2026-12-09)
+
+- `syntax_type` = `#f5c79a` (L* 83.2, C* 30.5); the `type`/`frontier` minimum is lowered from 20 to 16 (measured 17.9), still required. The Architect's reason: `frontier` appears as a block or border, rarely as text beside a type. `string`/`type` is now 11.2, advisory.
+- Builtin types (`@type.builtin`) use `builtin_var`, italic: names the language provides recede, names the user defines stand out. Builtin calls stay `function`. `builtin_var` against `type` (28.4) and `string` (19.1) are required pairs.
+- `syntax_function` = `#72c4ff` (L* 76.2, was `#5cb2ff` at 70.4), so bold definitions no longer sit below strings; a lightness-order rule holds `function` above `string` (measured 0.78, margin 0.5). `function`/`route` is 18.5 and `function`/`info` 18.4. Chroma drops from 45.9 to about 36: at this lightness sRGB has no more saturated blue.
+- These palette, Neovim, syntax-theme and test edits were already on disk when the implementer went to apply the decisions (made outside the implementer's session); the implementer verified them, re-ran the full check and brought `SPEC.md` and this file in line.
+

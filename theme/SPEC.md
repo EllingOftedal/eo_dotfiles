@@ -60,12 +60,12 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 |---|---|---|
 | `keyword` | keywords (same value as `accent_primary`) | regular |
 | `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls |
-| `type` | class names, type usages, builtin types | bold on class definitions, regular elsewhere |
+| `type` | class names and type usages | bold on class definitions, regular elsewhere |
 | `parameter` | parameters in definitions, keyword-argument names in calls | italic |
 | `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
 | `string` | strings | regular |
 | `string_doc` | docstrings | italic |
-| `builtin_var` | `self`, `cls` | italic; never a status colour |
+| `builtin_var` | names the language provides: `self`, `cls`, builtin types (`str`, `int`) | italic; never a status colour |
 | `comment` | comments | italic |
 
 Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
@@ -76,12 +76,14 @@ Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
 4. `string_doc` and `builtin_var` are at least 7 L* below `string`.
 5. `comment` is at least 10 L* below those.
 
-Known limit: `function` is a saturated blue, which cannot be as light as `fg` and still read as blue, so `string` (L* 75.5) is lighter than `function`, `parameter` and `number` (L* 70 to 72). Strings recede through low chroma, not through lightness, relative to those three.
+Names you define stand out (bold definitions, full colour); names the language provides recede. Builtin function calls such as `float(...)` stay `function`.
+
+`function` must not sit below `string` (enforced with a 0.5 L* margin). Known limit: `string` (L* 75.5) is still lighter than `parameter` and `number` (L* 71 to 72); relative to those two, strings recede through low chroma, not lightness.
 
 ## Design rules
 
 1. **`frontier` is reserved for what is active right now.** It is the only hot colour on screen. Never use it for decoration, identity or static syntax. A printed shell prompt has nothing "active now"; the terminal cursor carries `frontier`.
-   **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 20, and `frontier` at least twice the chroma of `type`.
+   **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 16, and `frontier` at least twice the chroma of `type`.
 2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces: empty = `fg_muted`, occupied = `visited`, focused = `frontier`.
 3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
 4. **Syntax is restrained** (about five hues). Diagnostics, search matches and the cursor must outrank syntax visually.
@@ -127,11 +129,12 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 ### Separation (CIEDE2000, minimum ΔE 12)
 
 - `frontier`/`warn`, `accent_primary`/`route`, `accent_primary`/`ok`, `string`/`number`, `visited`/`accent_primary`, `ok`/`route`
-- `type`/`frontier` at ΔE 20 (rule 1 exception); `number`/`frontier`
+- `type`/`frontier` at ΔE 16 (rule 1 exception); `number`/`frontier`
 - `type` against `warn`, `function`, `info`, `number`
 - `function` against `info`, `route`, `fg`
 - `number` against `error`, `string`
 - `parameter` against `string`, `number`, `error`
+- `builtin_var` against `type`, `string`
 - every status × path pair (rule 3)
 - every ANSI slot against `frontier` (rule 5)
 

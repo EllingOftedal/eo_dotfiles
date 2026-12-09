@@ -33,14 +33,14 @@ hint  = "#8fa69c"
 
 [syntax]  # exposed to templates as syntax_keyword, syntax_function, ...
 keyword     = "#5fd3a6"  # same as accent_primary
-function    = "#5cb2ff"  # azure: definitions bold; calls, builtin functions and decorators regular
-type        = "#ffd4ac"  # pale apricot: class definitions bold; usages and builtin types regular.
+function    = "#72c4ff"  # azure: definitions bold; calls, builtin functions and decorators regular
+type        = "#f5c79a"  # pale apricot: class definitions bold, usages regular.
                          # The one orange-leaning colour besides frontier; see the type/frontier rules.
 parameter   = "#c9a0dc"  # mauve, italic: parameters in definitions, keyword names in calls
 number      = "#e89aae"  # pale rose: numbers and constants (None, True, ALL_CAPS)
 string      = "#c9b98c"  # sand, dimmer than fg
 string_doc  = "#9c9478"  # docstrings: dimmer sand, italic; recedes behind code
-builtin_var = "#8fa69c"  # self/cls, italic; never a status colour
+builtin_var = "#8fa69c"  # names the language provides (self, cls, str, int), italic; recedes
 comment     = "#5a7068"  # italic, lowest
 
 [validation]
@@ -86,12 +86,13 @@ separation = [
     { first = ["frontier", "route", "visited"], second = ["ok", "warn", "error", "info", "hint"] },
     { first = ["accent_primary"], second = ["route", "ok", "visited"] },
     # Design rule 1, amended: type may lean orange only while it stays far from frontier.
-    { first = ["frontier"], second = ["syntax_type"], minimum = 20.0 },
+    { first = ["frontier"], second = ["syntax_type"], minimum = 16.0 },
     { first = ["frontier"], second = ["syntax_number"] },
     { first = ["warn", "syntax_function", "info", "syntax_number"], second = ["syntax_type"] },
     { first = ["info", "route", "fg"], second = ["syntax_function"] },
     { first = ["error", "syntax_string"], second = ["syntax_number"] },
     { first = ["syntax_string", "syntax_number", "error"], second = ["syntax_parameter"] },
+    { first = ["syntax_type", "syntax_string"], second = ["syntax_builtin_var"] },
     { first = ["syntax_string"], second = ["syntax_type"], required = false },
 ]
 
@@ -103,6 +104,8 @@ lightness_floor = [
 # `lighter` must exceed `darker` by at least `margin`. A suggested nudge darkens `darker`.
 lightness_order = [
     { lighter = "fg",                 darker = "syntax_string",      margin = 5.0 },
+    # Bold definition names sit above strings.
+    { lighter = "syntax_function",    darker = "syntax_string",      margin = 0.5 },
     { lighter = "syntax_string",      darker = "syntax_string_doc",  margin = 7.0 },
     { lighter = "syntax_string",      darker = "syntax_builtin_var", margin = 7.0 },
     { lighter = "syntax_string_doc",  darker = "syntax_comment",     margin = 10.0 },
