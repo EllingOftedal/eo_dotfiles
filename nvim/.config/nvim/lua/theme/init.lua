@@ -84,6 +84,8 @@ function M.highlights()
     ["@type.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } },
     ["@type.definition"] = { fg = r.syntax_type, style = { "bold" } },
     ["@constructor"] = { fg = r.syntax_type },
+    -- catppuccin defines this language-specific group itself, and it outranks @constructor.
+    ["@constructor.python"] = { fg = r.syntax_type },
     ["@number"] = { fg = r.syntax_number },
     ["@number.float"] = { fg = r.syntax_number },
     ["@boolean"] = { fg = r.syntax_number },
