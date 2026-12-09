@@ -87,9 +87,40 @@ grep -n "KERNEL_CMDLINE" /etc/default/limine
 ```
 
 - If `/etc/kernel/cmdline` exists or `KERNEL_CMDLINE` is set, the command line is generated: append the last line of `vt-palette.txt` there and regenerate the entries with the tool that owns them. Editing `limine.conf` directly would be overwritten.
-- Otherwise (both print nothing; this was the result on 2026-12-10) it is written directly in the `cmdline:` lines of `/boot/limine.conf`: append the parameters to each one during part 3, under the same backup and lock.
+- Otherwise (both print nothing; this was the result on 2026-12-10) it is written directly in the `cmdline:` lines of `/boot/limine.conf`. Use the script below.
 
-Roll back: remove the three parameters again. A wrong value costs colours, not the boot: the kernel ignores a malformed `vt.default_*` list.
+The script works under the same lock as part 3. It keeps its own backup (`limine.conf.bak-vt`, so the part 3 backup stays untouched), removes any earlier `vt.default_*` parameters, and appends the current ones to every `cmdline:` line, snapshot entries included.
+
+```bash
+PARAMS="$(tail -n 1 "$HOME/dotfiles/system-arch/greetd/vt-palette.txt")"
+sudo bash -c '
+  set -e
+  source /usr/lib/limine/limine-mutex
+  mutex_lock "theme-vt-install"
+  cp /boot/limine.conf /boot/limine.conf.bak-vt
+  sed -E -e "/^[[:space:]]*(kernel_)?cmdline[[:space:]]*:/I{" \
+    -e "s/[[:space:]]+vt\.default_(red|grn|blu)=[0-9,]*//g" \
+    -e "s/[[:space:]]*\$//" -e "s|\$| $1|" -e "}" \
+    /boot/limine.conf.bak-vt > /boot/limine.conf.new
+  mv /boot/limine.conf.new /boot/limine.conf
+  mutex_unlock
+' _ "$PARAMS"
+sudo diff /boot/limine.conf.bak-vt /boot/limine.conf
+```
+
+The diff must show only `cmdline:` lines, each changed only by the three parameters at its end. Then reboot. Check with `cat /proc/cmdline`.
+
+Roll back from the running system:
+
+```bash
+sudo bash -c 'source /usr/lib/limine/limine-mutex; mutex_lock "theme-vt-restore"; cp /boot/limine.conf.bak-vt /boot/limine.conf; mutex_unlock'
+```
+
+From a live USB: as in part 3, with `limine.conf.bak-vt` as the source.
+
+Not verified: that entries limine-snapper-sync creates later carry the parameters over. If a new snapshot entry lacks them, only that entry boots with stock console colours.
+
+A wrong value is expected to cost colours, not the boot, since unknown or malformed kernel parameters are normally skipped; this is not verified for `vt.default_*`.
 
 ## Part 3: Limine
 
