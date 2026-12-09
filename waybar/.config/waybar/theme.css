@@ -1,0 +1,19 @@
+/* Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit. */
+/* Template: theme/templates/waybar-theme.css. Imported by style.css, which holds the layout. */
+@define-color bg #0b1210;
+@define-color bg_alt #070c0a;
+@define-color surface #13201b;
+@define-color line #22352e;
+@define-color selection #1d3a30;
+@define-color fg #c8d6ce;
+@define-color fg_dim #8fa69c;
+@define-color fg_muted #5a7068;
+@define-color accent_primary #5fd3a6;
+@define-color accent_secondary #c2b280;
+@define-color frontier #ff8a2a;
+@define-color route #3fd8e0;
+@define-color visited #2f7f70;
+@define-color ok #9ccf7a;
+@define-color warn #e8c547;
+@define-color error #e0574f;
+@define-color info #8c94f2;

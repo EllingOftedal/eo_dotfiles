@@ -11,6 +11,11 @@ output = "system-windows/alacritty/directorate-sodium.toml"
 environment = "windows"
 manual_install = "see system-windows/INSTALL.md"
 
+[fuzzel]
+template = "fuzzel-theme.ini"
+output = "fuzzel/.config/fuzzel/theme.ini"
+environment = "arch"
+
 [ghostty]
 template = "ghostty-theme"
 output = "ghostty/.config/ghostty/themes/directorate-sodium"
@@ -32,6 +37,17 @@ environment = "shared"
 template = "fzf-theme.zsh"
 output = "fzf/.config/fzf/theme.zsh"
 environment = "shared"
+
+[mako]
+template = "mako-config"
+output = "mako/.config/mako/config"
+environment = "arch"
+reload = ["makoctl", "reload"]
+
+[niri]
+template = "niri-theme.kdl"
+output = "niri/.config/niri/theme.kdl"
+environment = "arch"
 
 [nvim]
 template = "nvim-palette.lua"
@@ -58,3 +74,9 @@ environment = "shared"
 template = "syntax.tmTheme"
 output = "yazi/.config/yazi/flavors/directorate-sodium.yazi/tmtheme.xml"
 environment = "shared"
+
+[waybar]
+template = "waybar-theme.css"
+output = "waybar/.config/waybar/theme.css"
+environment = "arch"
+reload = ["pkill", "-USR2", "-x", "waybar"]

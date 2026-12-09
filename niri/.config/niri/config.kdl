@@ -636,3 +636,7 @@ binds {
     // moving the mouse or pressing any other key.
     Mod+Shift+P { power-off-monitors; }
 }
+
+// Colours: rendered from theme/palette.toml by `python -m theme render`.
+// Last, so it overrides the colour values written above.
+include "theme.kdl"

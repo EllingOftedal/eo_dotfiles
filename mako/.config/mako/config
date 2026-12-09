@@ -1,0 +1,14 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/mako-config
+# A notification is not "active now", so nothing here uses frontier.
+background-color=#13201b
+text-color=#c8d6ce
+border-color=#22352e
+border-size=1
+progress-color=over #2f7f70
+
+[urgency=low]
+text-color=#8fa69c
+
+[urgency=critical]
+border-color=#e0574f

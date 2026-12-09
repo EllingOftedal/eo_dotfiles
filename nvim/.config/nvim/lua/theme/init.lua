@@ -173,8 +173,8 @@ function M.highlights()
 end
 
 --- Options for `require("catppuccin").setup()`.
---- `custom_highlights` is a table, not a function, so catppuccin's compile cache sees every
---- colour value and recompiles when the palette changes.
+--- `custom_highlights` is a table of plain values. Whether catppuccin's cache notices a
+--- palette change by itself at startup is unconfirmed; M.reload() compiles explicitly.
 function M.catppuccin_opts()
   return {
     flavour = "mocha",

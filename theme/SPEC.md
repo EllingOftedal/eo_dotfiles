@@ -65,7 +65,7 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 | `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
 | `string` | strings | regular |
 | `string_doc` | docstrings | italic |
-| `builtin_var` | names the language provides: `self`, `cls`, builtin types (`str`, `int`) | italic; never a status colour |
+| `builtin_var` | names the language provides: `self`, `cls`, builtin types (`str`, `int`) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
 | `comment` | comments | italic |
 
 Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
@@ -84,9 +84,9 @@ Names you define stand out (bold definitions, full colour); names the language p
 
 1. **`frontier` is reserved for what is active right now.** It is the only hot colour on screen. Never use it for decoration, identity or static syntax. A printed shell prompt has nothing "active now"; the terminal cursor carries `frontier`.
    **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 16, and `frontier` at least twice the chroma of `type`.
-2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces: empty = `fg_muted`, occupied = `visited`, focused = `frontier`.
+2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces: empty = `fg_muted`, occupied = `visited` text, the visible workspace on a bar = `visited` underline, focused = `frontier`. Two occupied workspaces next to each other are joined by a `route` connector (a `route` left edge on the second), never an underline.
 3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
-4. **Syntax is restrained** (about five hues). Diagnostics, search matches and the cursor must outrank syntax visually.
+4. **Syntax is restrained:** six hues (keyword green, function azure, type apricot, parameter mauve, number rose, string sand) plus neutrals. Diagnostics, search matches and the cursor must outrank syntax visually.
 5. **The ANSI palette must not contain `frontier`**, so CLI tools cannot dilute its meaning. Enforced: every ANSI slot must be at least ΔE 12 from `frontier`.
 6. **Neovim:** `CursorLineNr`, `CurSearch` and the statusline mode block use `frontier`. `Search` is `bg` text on `route`. `Visual` uses `selection`. Diff: added = `ok`, changed = `info`, removed = `error`. Git staged = `route`. Diagnostics use the status roles.
 

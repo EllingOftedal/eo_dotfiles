@@ -764,6 +764,25 @@ Scope: M3. Verdict: Approve. No Medium or High findings. The "From the Architect
 |---|---|---|---|---|
 | R6-L1 | Low | Fixed (`bat/.config/bat/config`), agreed by the Architect on 2026-12-09 | `bat/.config/bat/config` holds only `--theme`; bat's italics default not re-checked | Add `--italic-text=always` to the bat config so comments are italic as `SPEC.md` says? Not applied: the reviewer made it conditional on the Architect agreeing |
 
+### Round 7
+
+Scope: M4 and the syntax revision. Verdict: Approve. No Medium or High findings. The Architect approved starting M5 and said that review points which contradict the Architect's own colour decisions can be ignored; none of the four below does.
+
+| ID | Severity | Status | Assumptions checked | Response |
+|---|---|---|---|---|
+| R7-L1 | Low | Needs decision (minimal rewording applied) | `palette.toml`: `syntax_builtin_var`, `hint` and `fg_dim` are all `#8fa69c` | `SPEC.md` said `builtin_var` is "never a status colour" while it equals `hint`. Reworded to "never an alarming colour (`error`, `warn`)" and the shared neutral value is stated. The reviewer left the choice (reword, or give `hint` its own value) to the Architect; the rewording changes no colour and is easy to undo |
+| R7-L2 | Low | Fixed (`nvim/.config/nvim/lua/theme/init.lua`) | the comment above `catppuccin_opts` | The comment no longer claims the table form makes catppuccin recompile; it says that is unconfirmed and that `M.reload()` compiles explicitly |
+| R7-L3 | Low | Fixed (`SPEC.md` rule 4) | counted the chromatic syntax roles in `palette.toml` | Rule 4 now names six hues plus neutrals instead of "about five" |
+| R7-L4 | Low | Fixed (process) | none needed | The first M5 renders went to `--output-root` in the scratch directory; `niri validate -c` and `fuzzel --check-config` passed there before anything was written into the packages |
+
+### M5 notes (implementer)
+
+- niri: `theme.kdl` is included as the last line of `config.kdl`. Verified with `niri validate -c` on a scratch copy: valid, and a deliberately broken colour in the included file makes validation fail, so the include is read and its `layout {}` merges with the one in `config.kdl` (the old [U] is resolved). Beyond the plan: `layout.background-color` (`bg`) and `overview.backdrop-color` (`bg_alt`). `insert-hint` is `route` at 50% alpha.
+- fuzzel: `include=~/.config/fuzzel/theme.ini` is the first line of `fuzzel.ini`. Verified with `fuzzel --check-config` and a scratch `HOME`: the tilde is expanded and the included colours are parsed. Note that `--check-config` exits 0 even on errors; read its output, not its exit code.
+- mako: the whole config is rendered; the old file held only commented defaults. Keys taken from `man 5 mako`. [U] until `makoctl reload`.
+- Waybar: `style.css` is recoloured by role and the per-module background blocks are gone (flat text on `bg_alt`). Rules for modules that only exist in the stock config (`termite`, `chromium`, `custom-media` colours) were dropped. The `route` connector is a 1px left border on an occupied workspace button that follows another occupied one (D8); the border is always present and transparent otherwise, so buttons do not change width. [U]: GTK CSS could not be parsed in the sandbox (no `gi`), so `:not(.empty) + button:not(.empty)`, the `@import` and the whole sheet are unverified until Waybar is restarted. If Waybar rejects the sheet it logs the line and starts unstyled or not at all; `git checkout waybar/.config/waybar/style.css` restores the old one.
+- Beyond the plan's table: `#battery.plugged` follows `.charging` (`route`), `#power-profiles-daemon` performance = `warn` and power-saver = `ok`, muted audio = `fg_muted`, privacy indicators = `warn` (recording or sharing) and `info` (audio out), `#idle_inhibitor.activated` = `info` underline. None uses `frontier`.
+
 ### M4 notes (implementer)
 
 - `~/.local/share/nvim/lazy` is unreadable in the implementer's sandbox, so catppuccin, lualine and LazyVim could not be loaded. Verified headlessly with `nvim -u NONE`: the generated `palette.lua` (73 hex values, 26 catppuccin slots, none equal to `frontier`), the `theme` module, and all 89 pinned highlight specs applied through `nvim_set_hl`. [U] until the Architect starts Neovim: the catppuccin option names (`color_overrides`, `custom_highlights` as a table, `term_colors`), the lualine theme table format, and that lualine re-reads its theme table on `ColorScheme`.
