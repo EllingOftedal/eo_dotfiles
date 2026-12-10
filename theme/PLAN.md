@@ -838,6 +838,15 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - `CursorLine` is pinned to `surface` in `lua/theme/init.lua`; nothing in the repo's Neovim config sets another value. The teal band was not reproduced. [U] which group draws it.
 - Waybar: two modules print "Disconnected": `mpd` (now `fg_muted`) and `network` ("Disconnected" with a warning sign, kept `error` as a real problem).
 
+### Yazi role mapping (Architect feedback, 2026-12-10)
+
+- Root cause of the blue defaults: Yazi 26.9.1 did not apply the styles in `flavors/directorate-sodium.yazi/flavor.toml` (a two-line flavor file was ignored too), although it loaded `tmtheme.xml` from the same directory. The same styles in `theme.toml` are applied. Measured by running Yazi in a pseudo-terminal and counting the colour codes it emits: before, 50 ANSI-blue and 0 `frontier`; after, 0 ANSI and every emitted colour is a palette role. [U] why the flavor file is ignored.
+- Consequence: the `yazi-flavor` target is replaced by `yazi-theme` (`theme/templates/yazi-theme.toml` to `yazi/.config/yazi/theme.toml`, now generated). The flavor directory keeps only `tmtheme.xml`; the preview syntax theme still loads without a `flavor.toml`. This supersedes the flavor layout in section 3.
+- Key names are taken from the theme preset embedded in the installed binary (extracted and parsed with `tomllib`), not from the web docs.
+- Limits found: the hovered row's edge padding is drawn in the row's background colour, so a separate `frontier` edge bar is not possible; the marker is `frontier` text on `selection` (5.25:1). There is no global icon colour, so the preset's icon tables (14 directories, 214 file names, 485 extensions, 12 conditions) are repeated in the template with role colours. They were generated once from the 26.9.1 preset; a newer Yazi's extra file types would get the generic file glyph until the tables are regenerated.
+- Decisions made by the implementer, open to change: executables are plain (not a status); copied is `info` because `route` is taken by "selected"; cut is `warn`; image, media and archive name colours are dropped; the mode block is `frontier` in every mode.
+- New contrast rules (97 rules in total): `frontier` on `selection` 5.25, `visited` on `surface` 3.51 (minimum 3, inactive label), `fg_dim` on `surface` 6.48, `fg_dim` on `bg_alt` 7.60, `bg` on `info` 6.89, `bg` on `warn` 11.29.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

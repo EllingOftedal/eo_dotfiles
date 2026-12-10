@@ -47,6 +47,7 @@ Per-app meaning of `visited`:
 
 - niri: the last-focused window on each inactive monitor (the inactive focus ring).
 - Waybar: occupied workspaces (text); the visible workspace on a monitor's bar (underline).
+- Yazi: the row in the parent pane that leads to the current directory.
 
 ### Status
 
@@ -125,6 +126,12 @@ Rules are data in `palette.toml` under `[validation]`. A failed required rule bl
 | `fg_muted` | `surface` | 3 |
 | `fg` | `selection` | 4.5 |
 | `fg` | `surface` | 4.5 |
+| `fg_dim` | `surface` | 4.5 |
+| `fg_dim` | `bg_alt` | 4.5 |
+| `frontier` | `selection` | 4.5 |
+| `visited` | `surface` | 3 |
+| `bg` | `info` | 4.5 |
+| `bg` | `warn` | 4.5 |
 | `bg` | `route` | 4.5 |
 | `bg` | `frontier` | 4.5 |
 

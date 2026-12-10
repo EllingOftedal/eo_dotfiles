@@ -65,9 +65,9 @@ output = "tmux/.tmux-theme.conf"
 environment = "shared"
 reload = ["tmux", "source-file", "~/.tmux.conf"]
 
-[yazi-flavor]
-template = "yazi-flavor.toml"
-output = "yazi/.config/yazi/flavors/directorate-sodium.yazi/flavor.toml"
+[yazi-theme]
+template = "yazi-theme.toml"
+output = "yazi/.config/yazi/theme.toml"
 environment = "shared"
 
 [yazi-syntax]

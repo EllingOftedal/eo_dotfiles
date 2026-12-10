@@ -59,6 +59,14 @@ contrast = [
     { foreground = "bg",       background = "route",     minimum = 4.5, adjust = "background" },
     { foreground = "bg",       background = "frontier",  minimum = 4.5, adjust = "background" },
     { foreground = "fg_muted", background = "selection", minimum = 3.0, required = false },
+    # File manager: the hovered row (frontier text on selection), the parent pane's row
+    # (visited on surface, an inactive label), status segments and count badges.
+    { foreground = "frontier", background = "selection", minimum = 4.5 },
+    { foreground = "visited",  background = "surface",   minimum = 3.0 },
+    { foreground = "fg_dim",   background = "surface",   minimum = 4.5 },
+    { foreground = "fg_dim",   background = "bg_alt",    minimum = 4.5 },
+    { foreground = "bg",       background = "info",      minimum = 4.5, adjust = "background" },
+    { foreground = "bg",       background = "warn",      minimum = 4.5, adjust = "background" },
     # Every syntax role is readable on the background and on the cursorline.
     { foreground = "syntax_keyword", background = "bg", minimum = 4.5 },
     { foreground = "syntax_keyword", background = "surface", minimum = 4.5 },
