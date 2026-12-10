@@ -830,6 +830,14 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Waybar audit: `mpd.disconnected` `error` to `fg_muted`; power profiles `warn`/`ok` to `fg`/`fg_muted` (a setting, not a status); tray needs-attention `error` to `info`. Kept: battery warning and critical, network disconnected, temperature critical, urgent workspace, privacy indicators. The "Disconnected" text comes from the `mpd` module, not an MPRIS one.
 - The palette change makes the installed Limine fragment and console palette stale (magenta slots only).
 
+### Neovim feedback round 5 (Architect, 2026-12-10)
+
+- `parameter` and `number` moved apart. `parameter`: hue 322 to 319 (round 3 had 316), same L* 71.3 and C* 35.8. `number`: hue 3 to 22 (rose to coral-pink), same L* 71.8 and C* 31.9. The pair goes from 13.5 to 20.6 and is now a required rule at 20 in `palette.toml`. Other pairs after the change: `parameter`/`function` 32.6, `parameter`/`error` 31.9, `parameter`/`info` 17.1, `number`/`error` 17.5 (was 21.3), `number`/`type` 21.2 (was 27.1), `number`/`frontier` 24.1 (was 31.5), `number`/`string` 27.3, ANSI 5 and 13 against `frontier` 42.6 and 43.2. Contrast on `bg`: 8.61 and 8.72.
+- Tradeoff: most of the distance comes from `number`, because `parameter` is boxed in (bluer crowds `function`, pinker crowds `number`). The margin over 20 is 0.6, so neither hue can move back without failing the rule.
+- `string`/`type`: 11.2, below 12, unchanged since before round 4 (`string` was not changed in round 4; that decision is still open). It stays an advisory rule.
+- `CursorLine` is pinned to `surface` in `lua/theme/init.lua`; nothing in the repo's Neovim config sets another value. The teal band was not reproduced. [U] which group draws it.
+- Waybar: two modules print "Disconnected": `mpd` (now `fg_muted`) and `network` ("Disconnected" with a warning sign, kept `error` as a real problem).
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

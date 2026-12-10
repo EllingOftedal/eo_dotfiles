@@ -90,7 +90,7 @@ Names you define stand out (bold definitions, full colour); names the language p
    **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 16, and `frontier` at least twice the chroma of `type`.
 2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces: empty = `fg_muted`, occupied = `visited` text, the visible workspace on a bar = `visited` underline, focused = `frontier`. Two occupied workspaces next to each other are joined by a `route` connector (a `route` left edge on the second), never an underline.
 3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
-4. **Syntax is restrained:** six hues (keyword green, function azure, type apricot, parameter mauve, number rose, string sand) plus neutrals. Diagnostics, search matches and the cursor must outrank syntax visually.
+4. **Syntax is restrained:** six hues (keyword green, function azure, type apricot, parameter mauve, number coral, string sand) plus neutrals. Diagnostics, search matches and the cursor must outrank syntax visually.
 5. **The ANSI palette must not contain `frontier`**, so CLI tools cannot dilute its meaning. Enforced: every ANSI slot must be at least ΔE 12 from `frontier`.
 6. **Neovim:** `CursorLineNr`, `CurSearch` and the statusline mode block use `frontier`. `Search` is `bg` text on `route`. `Visual` uses `selection`. Diff: added = `ok`, changed = `info`, removed = `error`. Git staged = `route`. Diagnostics use the status roles.
 
@@ -137,7 +137,8 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 - `type` against `warn`, `function`, `info`, `number`
 - `function` against `info`, `route`, `fg`
 - `number` against `error`, `string`
-- `parameter` against `string`, `number`, `error`
+- `parameter` against `string`, `error`
+- `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
 - `builtin_var` against `type`, `string`
 - every status × path pair (rule 3)
 - every ANSI slot against `frontier` (rule 5)

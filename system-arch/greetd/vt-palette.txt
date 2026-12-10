@@ -2,4 +2,4 @@
 # Template: theme/templates/vt-palette.txt
 # The last line is a set of kernel parameters that give the Linux console the
 # derived 16-colour palette. Install: system-arch/INSTALL.md
-vt.default_red=19,224,156,232,114,208,63,200,116,249,178,255,138,231,93,222 vt.default_grn=32,87,207,197,196,158,216,214,139,109,230,219,218,180,239,237 vt.default_blu=27,79,122,71,255,215,224,206,130,98,143,93,255,238,247,228
+vt.default_red=19,224,156,232,114,204,63,200,116,249,178,255,138,227,93,222 vt.default_grn=32,87,207,197,196,159,216,214,139,109,230,219,218,181,239,237 vt.default_blu=27,79,122,71,255,218,224,206,130,98,143,93,255,241,247,228
