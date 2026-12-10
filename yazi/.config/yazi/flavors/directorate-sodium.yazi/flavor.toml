@@ -1,0 +1,5 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/yazi-flavor.toml
+# Intentionally without styles: Yazi 26.9.1 does not apply styles from this file, so they
+# live in ../../theme.toml. The file must exist, or Yazi reports a missing flavor at startup.
+# The directory's tmtheme.xml is the preview's syntax theme.
