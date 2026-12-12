@@ -21,22 +21,23 @@ OUTPUT_ENVIRONMENT_VARIABLE = "WAYBAR_OUTPUT_NAME"
 # niri sends the full state in these two events when the stream starts.
 INITIAL_EVENTS = frozenset({"WorkspacesChanged", "WindowsChanged"})
 
-# The three nodes are icon glyphs that exist only in the Nerd Font (its Font Awesome range),
-# so they always come from one font and share metrics. style.css sets that font for the
-# module; the connectors and the column square are in the same font.
-NODE_EMPTY = "\uf10c"  # circle outline
-NODE_OCCUPIED = "\uf111"  # filled circle
-NODE_VISIBLE = "\uf192"  # circle with a dot
+# Every glyph is one of JetBrains Mono's own geometric shapes, so they share one design:
+# the three nodes have the same diameter, and the squares, triangles and connectors sit on
+# the same centre line. style.css sets that font for the module, so none falls back.
+NODE_EMPTY = "\u25cb"  # white circle
+NODE_OCCUPIED = "\u25cf"  # black circle
+NODE_VISIBLE = "\u25c9"  # fisheye: ring with a dot
+# Every connector is two cells, whatever it joins, so nodes sit on an even grid.
 CONNECTOR_ROUTE = "\u2501\u2501"  # heavy horizontal
 CONNECTOR_LINE = "\u2500\u2500"  # light horizontal
 # One glyph for every column; only the colour tells the focused one apart.
 COLUMN = "\u25aa"  # small black square
-
-# What surrounds the column squares: brackets, or thin spaces for the bare variant.
-# This is the one place to switch between the two.
-FRAME_BRACKETS = ("[", "]")
-FRAME_THIN_SPACES = ("\u2009", "\u2009")
-COLUMN_FRAME = FRAME_BRACKETS
+# Shown instead of the columns that do not fit; same size as the column square.
+OVERFLOW_LEFT = "\u25c2"  # small left-pointing triangle
+OVERFLOW_RIGHT = "\u25b8"  # small right-pointing triangle
+MAXIMUM_COLUMNS_SHOWN = 8
+# Where the focused column sits in a full window of columns (0-based): just left of centre.
+FOCUSED_POSITION_IN_WINDOW = 3
 
 type Colours = dict[str, str]
 
@@ -132,7 +133,8 @@ def render_markup(*, state: NiriState, output: str | None, colours: Colours) -> 
     """Render the workspaces of one output as Pango markup.
 
     What: one node per workspace, joined by connectors; the visible workspace is followed
-    by one square per column of its scrolling layout.
+    by one square per column of its scrolling layout, at most eight; a small triangle
+    in `fg_muted` stands for the columns hidden on that side.
     How: empty = hollow node in `fg_muted`, occupied = filled node in `visited`, the
     visible workspace = ringed node in `frontier` when it has keyboard focus and in
     `visited` when it is only visible on an unfocused output. Its focused column takes
@@ -191,7 +193,7 @@ def render_markup(*, state: NiriState, output: str | None, colours: Colours) -> 
 def _column_pieces(
     *, state: NiriState, workspace: Workspace, focused_colour: str, colours: Colours
 ) -> list[str]:
-    """Render the columns of one workspace as framed squares, left to right.
+    """Render the columns of one workspace as squares, left to right, right after its node.
 
     Floating windows have no column and are not shown. If the workspace's active window
     is floating, no column is marked as focused.
@@ -210,13 +212,29 @@ def _column_pieces(
     if column_count == 0:
         return []
 
-    frame_open, frame_close = COLUMN_FRAME
-    pieces = [_span(text=frame_open, colour=colours["line"])]
-    for column in range(1, column_count + 1):
+    first, last = visible_column_range(column_count=column_count, focused_column=focused_column)
+    pieces: list[str] = []
+    if first > 1:
+        pieces.append(_span(text=OVERFLOW_LEFT, colour=colours["fg_muted"]))
+    for column in range(first, last + 1):
         colour = focused_colour if column == focused_column else colours["fg_dim"]
         pieces.append(_span(text=COLUMN, colour=colour))
-    pieces.append(_span(text=frame_close, colour=colours["line"]))
+    if last < column_count:
+        pieces.append(_span(text=OVERFLOW_RIGHT, colour=colours["fg_muted"]))
     return pieces
+
+
+def visible_column_range(*, column_count: int, focused_column: int | None) -> tuple[int, int]:
+    """Choose which columns to show when there are more than fit: (first, last), 1-based.
+
+    The window is centred on the focused column and clamped to the ends, so the focused
+    column is always shown. Without a focused column the window starts at the first one.
+    """
+    if column_count <= MAXIMUM_COLUMNS_SHOWN:
+        return 1, column_count
+    first = (focused_column or 1) - FOCUSED_POSITION_IN_WINDOW
+    first = max(1, min(first, column_count - MAXIMUM_COLUMNS_SHOWN + 1))
+    return first, first + MAXIMUM_COLUMNS_SHOWN - 1
 
 
 def _span(*, text: str, colour: str) -> str:

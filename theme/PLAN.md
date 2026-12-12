@@ -877,6 +877,13 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - The column frame is one constant, `COLUMN_FRAME`, set to `FRAME_BRACKETS` or `FRAME_THIN_SPACES`.
 - Buffer line: catppuccin's bufferline theme (`lua/catppuccin/special/bufferline.lua` at the pinned commit) draws `indicator_selected`, `indicator_visible` and `modified*` in its `peach` slot, which the palette maps to `number`, and `close_button_selected` and `tab_close` in red. `M.bufferline_highlights()` replaces it: indicator `frontier` (current) and `visited` (visible elsewhere), modified `info`, close buttons neutral, pick letters `route`, diagnostics keep the status roles. It is read at start-up through `plugins/bufferline.lua`, so a palette change needs a Neovim restart for the buffer line. [U] on screen, and that the user spec's `opts` function runs after LazyVim's catppuccin one.
 
+### Waybar node polish, round 2 (Architect feedback, 2026-12-12)
+
+- Glyph outlines were measured in `JetBrainsMonoNerdFont-Regular.ttf` (units per em 1000, advance 600). The Font Awesome nodes used in round 1 (U+F10C, U+F111, U+F192) have one bounding box, 923 by 924, but that is wider than the 600 advance, and a filled disc of the same diameter reads larger than a ring. Now: JetBrains Mono's own shapes U+25CB, U+25CF, U+25C9, each 620 by 620 with centre 360, which fit the advance. Columns U+25AA (300 by 300, centre 360); overflow U+25C2 and U+25B8 (310 by 300, centre 360); connectors U+2501 and U+2500 (centre 370). The misalignment that prompted round 1 came from font fallback, which the module's `font-family` now prevents. No size step on the focused node: a larger Pango size would shift its centre by about a pixel.
+- Brackets removed; `COLUMN_FRAME` is gone. Columns follow the node with no separator (U+2009 is not in the font).
+- Every connector is two cells.
+- Overflow: at most `MAXIMUM_COLUMNS_SHOWN` (8) columns; the window puts the focused column fourth and is clamped to the ends. Tests cover 1, 8 and 15 columns with focus at the start, middle and end.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

@@ -45,7 +45,7 @@ def plain(markup: str) -> str:
     """Describe the markup with one ASCII character per element, whatever the glyphs are.
 
     `o` empty node, `*` occupied node, `@` visible node, `=` route connector, `-` line
-    connector, `.` column, `#` focused column, `[` and `]` the column frame.
+    connector, `.` column, `#` focused column, `<` and `>` hidden columns on that side.
     """
     symbols = {
         niri_nodes.NODE_EMPTY: "o",
@@ -53,15 +53,13 @@ def plain(markup: str) -> str:
         niri_nodes.NODE_VISIBLE: "@",
         niri_nodes.CONNECTOR_ROUTE: "=",
         niri_nodes.CONNECTOR_LINE: "-",
+        niri_nodes.OVERFLOW_LEFT: "<",
+        niri_nodes.OVERFLOW_RIGHT: ">",
     }
     shape = ""
-    frame_is_open = False
     for colour, text in re.findall(r"<span foreground='([^']*)'>([^<]*)</span>", markup):
         if text == niri_nodes.COLUMN:
             shape += "." if colour == COLOURS["fg_dim"] else "#"
-        elif text in niri_nodes.COLUMN_FRAME and text not in symbols:
-            shape += "]" if frame_is_open else "["
-            frame_is_open = not frame_is_open
         else:
             shape += symbols[text]
     return shape
@@ -93,7 +91,7 @@ class RenderTests(unittest.TestCase):
     def test_focused_output_shows_nodes_connectors_and_columns(self) -> None:
         """Occupied, visible-with-columns and empty workspaces, joined left to right."""
         markup = render(state=replay(event_count=2), output="eDP-1")
-        self.assertEqual(plain(markup), "*=@[..#.]-o")
+        self.assertEqual(plain(markup), "*=@..#.-o")
 
     def test_frontier_marks_only_the_focused_workspace_and_column(self) -> None:
         """The ringed node and the focused column, and nothing else, are frontier."""
@@ -107,12 +105,12 @@ class RenderTests(unittest.TestCase):
         """Towards an empty workspace the connector is a hairline in `line`."""
         markup = render(state=replay(event_count=2), output="eDP-1")
         self.assertEqual(coloured(markup, role="route"), "=")
-        self.assertEqual(coloured(markup, role="line"), "[]-")
+        self.assertEqual(coloured(markup, role="line"), "-")
 
     def test_unfocused_output_uses_visited_instead_of_frontier(self) -> None:
         """The visible workspace of the other monitor expands, but without frontier."""
         markup = render(state=replay(event_count=2), output="HDMI-A-1")
-        self.assertEqual(plain(markup), "@[#.]-o")
+        self.assertEqual(plain(markup), "@#.-o")
         self.assertEqual(coloured(markup, role="frontier"), "")
         self.assertEqual(coloured(markup, role="visited"), "@#")
 
@@ -123,7 +121,7 @@ class RenderTests(unittest.TestCase):
 
     def test_floating_windows_are_not_columns(self) -> None:
         """Window 26 floats on workspace 2: four columns, not five."""
-        self.assertIn("[..#.]", plain(render(state=replay(event_count=2), output="eDP-1")))
+        self.assertIn("..#.", plain(render(state=replay(event_count=2), output="eDP-1")))
 
     def test_a_floating_active_window_marks_no_column(self) -> None:
         """With focus on the floating window, every column is a plain square."""
@@ -132,7 +130,7 @@ class RenderTests(unittest.TestCase):
             state=state,
             event={"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 26}},
         )
-        self.assertEqual(plain(render(state=state, output="eDP-1")), "*=@[....]-o")
+        self.assertEqual(plain(render(state=state, output="eDP-1")), "*=@....-o")
 
 
 class EventTests(unittest.TestCase):
@@ -140,19 +138,19 @@ class EventTests(unittest.TestCase):
 
     def test_focus_moves_between_columns(self) -> None:
         """WorkspaceActiveWindowChanged moves the focused square."""
-        self.assertIn("[#...]", plain(render(state=replay(event_count=5), output="eDP-1")))
+        self.assertIn("#...", plain(render(state=replay(event_count=5), output="eDP-1")))
 
     def test_new_window_fills_its_workspace(self) -> None:
         """An opened window turns the empty node into an occupied one, joined by route."""
-        self.assertEqual(plain(render(state=replay(event_count=7), output="eDP-1")), "*=@[#...]=*")
+        self.assertEqual(plain(render(state=replay(event_count=7), output="eDP-1")), "*=@#...=*")
 
     def test_layout_change_moves_a_column(self) -> None:
         """WindowLayoutsChanged updates the column index of a known window."""
-        self.assertIn("[#....]", plain(render(state=replay(event_count=8), output="eDP-1")))
+        self.assertIn("#....", plain(render(state=replay(event_count=8), output="eDP-1")))
 
     def test_workspace_switch_and_close(self) -> None:
         """After switching to workspace 3 and closing window 11, workspace 1 is empty."""
-        self.assertEqual(plain(render(state=replay(event_count=11), output="eDP-1")), "o-*=@[#]")
+        self.assertEqual(plain(render(state=replay(event_count=11), output="eDP-1")), "o-*=@#")
 
     def test_focus_leaving_the_output_turns_frontier_into_visited(self) -> None:
         """When the other monitor takes focus, this bar keeps its node but not frontier."""
@@ -178,7 +176,7 @@ class RunTests(unittest.TestCase):
         printed = [json.loads(line) for line in sink.getvalue().splitlines()]
         self.assertEqual(len(printed), 8)
         self.assertTrue(all(set(entry) == {"text"} for entry in printed))
-        self.assertEqual(plain(printed[-1]["text"]), "o-*=@[#]")
+        self.assertEqual(plain(printed[-1]["text"]), "o-*=@#")
 
     def test_nothing_is_printed_before_the_windows_are_known(self) -> None:
         """Workspaces arrive first; printing then would flash every node as empty."""
@@ -197,16 +195,81 @@ class RunTests(unittest.TestCase):
         for markup in printed:
             with self.subTest(markup=plain(markup)):
                 self.assertEqual(coloured(markup, role="frontier"), "@#")
-        self.assertEqual(plain(printed[0]), "@[...#.]=*=*-o")
-        self.assertEqual(plain(printed[8]), "*=*=@[..#..]-o")
-        self.assertEqual(plain(printed[-1]), "@[...#.]=*=*-o")
-
-    def test_every_column_uses_the_same_glyph(self) -> None:
-        """The focused column differs from the others by colour only."""
-        markup = render(state=replay(event_count=2), output="eDP-1")
-        inside = markup.split(niri_nodes.COLUMN_FRAME[0], 1)[1].split(niri_nodes.COLUMN_FRAME[1])[0]
-        self.assertEqual(set(re.findall(r">([^<]+)<", inside)), {niri_nodes.COLUMN})
+        self.assertEqual(plain(printed[0]), "@...#.=*=*-o")
+        self.assertEqual(plain(printed[8]), "*=*=@..#..-o")
+        self.assertEqual(plain(printed[-1]), "@...#.=*=*-o")
 
     def test_shipped_colour_table_has_every_role_the_script_uses(self) -> None:
         """The rendered nodes-palette.toml and the script agree on role names."""
         self.assertEqual(set(niri_nodes.load_colours()), set(COLOURS))
+
+
+def single_workspace_state(*, column_count: int, focused_column: int) -> object:
+    """One focused workspace on one output with `column_count` single-window columns."""
+    state = niri_nodes.NiriState()
+    workspace = {
+        "id": 1,
+        "idx": 1,
+        "output": "eDP-1",
+        "is_urgent": False,
+        "is_active": True,
+        "is_focused": True,
+        "active_window_id": focused_column,
+    }
+    windows = [
+        {
+            "id": column,
+            "workspace_id": 1,
+            "is_focused": column == focused_column,
+            "layout": {"pos_in_scrolling_layout": [column, 1]},
+        }
+        for column in range(1, column_count + 1)
+    ]
+    niri_nodes.apply_event(state=state, event={"WorkspacesChanged": {"workspaces": [workspace]}})
+    niri_nodes.apply_event(state=state, event={"WindowsChanged": {"windows": windows}})
+    return state
+
+
+class OverflowTests(unittest.TestCase):
+    """At most eight columns are drawn; hidden ones are marked on their side."""
+
+    def shape(self, *, column_count: int, focused_column: int) -> str:
+        """Render a single workspace and describe it."""
+        state = single_workspace_state(column_count=column_count, focused_column=focused_column)
+        return plain(render(state=state, output="eDP-1"))
+
+    def test_one_column(self) -> None:
+        """A single column follows the node directly."""
+        self.assertEqual(self.shape(column_count=1, focused_column=1), "@#")
+
+    def test_exactly_eight_columns_fit(self) -> None:
+        """Eight columns are all shown, without overflow markers."""
+        self.assertEqual(self.shape(column_count=8, focused_column=8), "@.......#")
+        self.assertEqual(self.shape(column_count=8, focused_column=1), "@#.......")
+
+    def test_fifteen_columns_focus_at_the_start(self) -> None:
+        """Columns 1 to 8, with a marker for the seven hidden on the right."""
+        self.assertEqual(self.shape(column_count=15, focused_column=1), "@#.......>")
+
+    def test_fifteen_columns_focus_in_the_middle(self) -> None:
+        """Columns 5 to 12 around column 8, with markers on both sides."""
+        self.assertEqual(self.shape(column_count=15, focused_column=8), "@<...#....>")
+
+    def test_fifteen_columns_focus_at_the_end(self) -> None:
+        """Columns 8 to 15, with a marker for the seven hidden on the left."""
+        self.assertEqual(self.shape(column_count=15, focused_column=15), "@<.......#")
+
+    def test_overflow_markers_are_muted(self) -> None:
+        """The markers are fg_muted, and frontier still marks only the node and column."""
+        state = single_workspace_state(column_count=15, focused_column=8)
+        markup = render(state=state, output="eDP-1")
+        self.assertEqual(coloured(markup, role="fg_muted"), "<>")
+        self.assertEqual(coloured(markup, role="frontier"), "@#")
+
+    def test_window_never_exceeds_the_cap(self) -> None:
+        """Every focus position in fifteen columns shows eight columns including the focused."""
+        for focused_column in range(1, 16):
+            with self.subTest(focused_column=focused_column):
+                shape = self.shape(column_count=15, focused_column=focused_column)
+                self.assertEqual(shape.count(".") + shape.count("#"), 8)
+                self.assertEqual(shape.count("#"), 1)
