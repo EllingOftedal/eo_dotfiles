@@ -42,14 +42,35 @@ niri_nodes = load_script()
 
 
 def plain(markup: str) -> str:
-    """Strip the Pango spans, leaving the glyphs."""
-    return re.sub(r"<[^>]+>", "", markup)
+    """Describe the markup with one ASCII character per element, whatever the glyphs are.
+
+    `o` empty node, `*` occupied node, `@` visible node, `=` route connector, `-` line
+    connector, `.` column, `#` focused column, `[` and `]` the column frame.
+    """
+    symbols = {
+        niri_nodes.NODE_EMPTY: "o",
+        niri_nodes.NODE_OCCUPIED: "*",
+        niri_nodes.NODE_VISIBLE: "@",
+        niri_nodes.CONNECTOR_ROUTE: "=",
+        niri_nodes.CONNECTOR_LINE: "-",
+    }
+    shape = ""
+    frame_is_open = False
+    for colour, text in re.findall(r"<span foreground='([^']*)'>([^<]*)</span>", markup):
+        if text == niri_nodes.COLUMN:
+            shape += "." if colour == COLOURS["fg_dim"] else "#"
+        elif text in niri_nodes.COLUMN_FRAME and text not in symbols:
+            shape += "]" if frame_is_open else "["
+            frame_is_open = not frame_is_open
+        else:
+            shape += symbols[text]
+    return shape
 
 
 def coloured(markup: str, *, role: str) -> str:
-    """Return the glyphs drawn in one role's colour, in order."""
-    pattern = rf"<span foreground='{COLOURS[role]}'>([^<]*)</span>"
-    return "".join(re.findall(pattern, markup))
+    """Return the elements drawn in one role's colour, in order, as `plain` describes them."""
+    pattern = rf"<span foreground='{COLOURS[role]}'>[^<]*</span>"
+    return plain("".join(re.findall(pattern, markup)))
 
 
 def replay(*, event_count: int | None = None) -> object:
@@ -72,28 +93,28 @@ class RenderTests(unittest.TestCase):
     def test_focused_output_shows_nodes_connectors_and_columns(self) -> None:
         """Occupied, visible-with-columns and empty workspaces, joined left to right."""
         markup = render(state=replay(event_count=2), output="eDP-1")
-        self.assertEqual(plain(markup), "●━━◉[▪▪■▪]──○")
+        self.assertEqual(plain(markup), "*=@[..#.]-o")
 
     def test_frontier_marks_only_the_focused_workspace_and_column(self) -> None:
         """The ringed node and the focused column, and nothing else, are frontier."""
         markup = render(state=replay(event_count=2), output="eDP-1")
-        self.assertEqual(coloured(markup, role="frontier"), "◉■")
-        self.assertEqual(coloured(markup, role="visited"), "●")
-        self.assertEqual(coloured(markup, role="fg_dim"), "▪▪▪")
-        self.assertEqual(coloured(markup, role="fg_muted"), "○")
+        self.assertEqual(coloured(markup, role="frontier"), "@#")
+        self.assertEqual(coloured(markup, role="visited"), "*")
+        self.assertEqual(coloured(markup, role="fg_dim"), "...")
+        self.assertEqual(coloured(markup, role="fg_muted"), "o")
 
     def test_connector_is_route_only_between_occupied_workspaces(self) -> None:
         """Towards an empty workspace the connector is a hairline in `line`."""
         markup = render(state=replay(event_count=2), output="eDP-1")
-        self.assertEqual(coloured(markup, role="route"), "━━")
-        self.assertEqual(coloured(markup, role="line"), "[]──")
+        self.assertEqual(coloured(markup, role="route"), "=")
+        self.assertEqual(coloured(markup, role="line"), "[]-")
 
     def test_unfocused_output_uses_visited_instead_of_frontier(self) -> None:
         """The visible workspace of the other monitor expands, but without frontier."""
         markup = render(state=replay(event_count=2), output="HDMI-A-1")
-        self.assertEqual(plain(markup), "◉[■▪]──○")
+        self.assertEqual(plain(markup), "@[#.]-o")
         self.assertEqual(coloured(markup, role="frontier"), "")
-        self.assertEqual(coloured(markup, role="visited"), "◉■")
+        self.assertEqual(coloured(markup, role="visited"), "@#")
 
     def test_without_an_output_the_focused_one_is_shown(self) -> None:
         """Standalone runs need no output name."""
@@ -102,7 +123,7 @@ class RenderTests(unittest.TestCase):
 
     def test_floating_windows_are_not_columns(self) -> None:
         """Window 26 floats on workspace 2: four columns, not five."""
-        self.assertIn("[▪▪■▪]", plain(render(state=replay(event_count=2), output="eDP-1")))
+        self.assertIn("[..#.]", plain(render(state=replay(event_count=2), output="eDP-1")))
 
     def test_a_floating_active_window_marks_no_column(self) -> None:
         """With focus on the floating window, every column is a plain square."""
@@ -111,7 +132,7 @@ class RenderTests(unittest.TestCase):
             state=state,
             event={"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 26}},
         )
-        self.assertEqual(plain(render(state=state, output="eDP-1")), "●━━◉[▪▪▪▪]──○")
+        self.assertEqual(plain(render(state=state, output="eDP-1")), "*=@[....]-o")
 
 
 class EventTests(unittest.TestCase):
@@ -119,33 +140,31 @@ class EventTests(unittest.TestCase):
 
     def test_focus_moves_between_columns(self) -> None:
         """WorkspaceActiveWindowChanged moves the focused square."""
-        self.assertIn("[■▪▪▪]", plain(render(state=replay(event_count=5), output="eDP-1")))
+        self.assertIn("[#...]", plain(render(state=replay(event_count=5), output="eDP-1")))
 
     def test_new_window_fills_its_workspace(self) -> None:
         """An opened window turns the empty node into an occupied one, joined by route."""
-        self.assertEqual(
-            plain(render(state=replay(event_count=7), output="eDP-1")), "●━━◉[■▪▪▪]━━●"
-        )
+        self.assertEqual(plain(render(state=replay(event_count=7), output="eDP-1")), "*=@[#...]=*")
 
     def test_layout_change_moves_a_column(self) -> None:
         """WindowLayoutsChanged updates the column index of a known window."""
-        self.assertIn("[■▪▪▪▪]", plain(render(state=replay(event_count=8), output="eDP-1")))
+        self.assertIn("[#....]", plain(render(state=replay(event_count=8), output="eDP-1")))
 
     def test_workspace_switch_and_close(self) -> None:
         """After switching to workspace 3 and closing window 11, workspace 1 is empty."""
-        self.assertEqual(plain(render(state=replay(event_count=11), output="eDP-1")), "○──●━━◉[■]")
+        self.assertEqual(plain(render(state=replay(event_count=11), output="eDP-1")), "o-*=@[#]")
 
     def test_focus_leaving_the_output_turns_frontier_into_visited(self) -> None:
         """When the other monitor takes focus, this bar keeps its node but not frontier."""
         state = replay()
         left, right = render(state=state, output="eDP-1"), render(state=state, output="HDMI-A-1")
         self.assertEqual(coloured(left, role="frontier"), "")
-        self.assertEqual(coloured(left, role="visited"), "●◉■")
-        self.assertEqual(coloured(right, role="frontier"), "◉■")
+        self.assertEqual(coloured(left, role="visited"), "*@#")
+        self.assertEqual(coloured(right, role="frontier"), "@#")
 
     def test_urgent_workspace_is_error(self) -> None:
         """An urgent workspace's node uses the error role."""
-        self.assertEqual(coloured(render(state=replay(), output="HDMI-A-1"), role="error"), "●")
+        self.assertEqual(coloured(render(state=replay(), output="HDMI-A-1"), role="error"), "*")
 
 
 class RunTests(unittest.TestCase):
@@ -159,7 +178,7 @@ class RunTests(unittest.TestCase):
         printed = [json.loads(line) for line in sink.getvalue().splitlines()]
         self.assertEqual(len(printed), 8)
         self.assertTrue(all(set(entry) == {"text"} for entry in printed))
-        self.assertEqual(plain(printed[-1]["text"]), "○──●━━◉[■]")
+        self.assertEqual(plain(printed[-1]["text"]), "o-*=@[#]")
 
     def test_nothing_is_printed_before_the_windows_are_known(self) -> None:
         """Workspaces arrive first; printing then would flash every node as empty."""
@@ -177,10 +196,16 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(printed), 17)
         for markup in printed:
             with self.subTest(markup=plain(markup)):
-                self.assertEqual(coloured(markup, role="frontier"), "◉■")
-        self.assertEqual(plain(printed[0]), "◉[▪▪▪■▪]━━●━━●──○")
-        self.assertEqual(plain(printed[8]), "●━━●━━◉[▪▪■▪▪]──○")
-        self.assertEqual(plain(printed[-1]), "◉[▪▪▪■▪]━━●━━●──○")
+                self.assertEqual(coloured(markup, role="frontier"), "@#")
+        self.assertEqual(plain(printed[0]), "@[...#.]=*=*-o")
+        self.assertEqual(plain(printed[8]), "*=*=@[..#..]-o")
+        self.assertEqual(plain(printed[-1]), "@[...#.]=*=*-o")
+
+    def test_every_column_uses_the_same_glyph(self) -> None:
+        """The focused column differs from the others by colour only."""
+        markup = render(state=replay(event_count=2), output="eDP-1")
+        inside = markup.split(niri_nodes.COLUMN_FRAME[0], 1)[1].split(niri_nodes.COLUMN_FRAME[1])[0]
+        self.assertEqual(set(re.findall(r">([^<]+)<", inside)), {niri_nodes.COLUMN})
 
     def test_shipped_colour_table_has_every_role_the_script_uses(self) -> None:
         """The rendered nodes-palette.toml and the script agree on role names."""

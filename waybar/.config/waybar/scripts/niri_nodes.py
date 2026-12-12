@@ -21,15 +21,22 @@ OUTPUT_ENVIRONMENT_VARIABLE = "WAYBAR_OUTPUT_NAME"
 # niri sends the full state in these two events when the stream starts.
 INITIAL_EVENTS = frozenset({"WorkspacesChanged", "WindowsChanged"})
 
-NODE_EMPTY = "○"
-NODE_OCCUPIED = "●"
-NODE_VISIBLE = "◉"
-CONNECTOR_ROUTE = "━━"
-CONNECTOR_LINE = "──"
-COLUMN_FOCUSED = "■"
-COLUMN_OTHER = "▪"
-BRACKET_OPEN = "["
-BRACKET_CLOSE = "]"
+# The three nodes are icon glyphs that exist only in the Nerd Font (its Font Awesome range),
+# so they always come from one font and share metrics. style.css sets that font for the
+# module; the connectors and the column square are in the same font.
+NODE_EMPTY = "\uf10c"  # circle outline
+NODE_OCCUPIED = "\uf111"  # filled circle
+NODE_VISIBLE = "\uf192"  # circle with a dot
+CONNECTOR_ROUTE = "\u2501\u2501"  # heavy horizontal
+CONNECTOR_LINE = "\u2500\u2500"  # light horizontal
+# One glyph for every column; only the colour tells the focused one apart.
+COLUMN = "\u25aa"  # small black square
+
+# What surrounds the column squares: brackets, or thin spaces for the bare variant.
+# This is the one place to switch between the two.
+FRAME_BRACKETS = ("[", "]")
+FRAME_THIN_SPACES = ("\u2009", "\u2009")
+COLUMN_FRAME = FRAME_BRACKETS
 
 type Colours = dict[str, str]
 
@@ -184,7 +191,7 @@ def render_markup(*, state: NiriState, output: str | None, colours: Colours) -> 
 def _column_pieces(
     *, state: NiriState, workspace: Workspace, focused_colour: str, colours: Colours
 ) -> list[str]:
-    """Render the columns of one workspace as bracketed squares, left to right.
+    """Render the columns of one workspace as framed squares, left to right.
 
     Floating windows have no column and are not shown. If the workspace's active window
     is floating, no column is marked as focused.
@@ -203,13 +210,12 @@ def _column_pieces(
     if column_count == 0:
         return []
 
-    pieces = [_span(text=BRACKET_OPEN, colour=colours["line"])]
+    frame_open, frame_close = COLUMN_FRAME
+    pieces = [_span(text=frame_open, colour=colours["line"])]
     for column in range(1, column_count + 1):
-        if column == focused_column:
-            pieces.append(_span(text=COLUMN_FOCUSED, colour=focused_colour))
-        else:
-            pieces.append(_span(text=COLUMN_OTHER, colour=colours["fg_dim"]))
-    pieces.append(_span(text=BRACKET_CLOSE, colour=colours["line"]))
+        colour = focused_colour if column == focused_column else colours["fg_dim"]
+        pieces.append(_span(text=COLUMN, colour=colour))
+    pieces.append(_span(text=frame_close, colour=colours["line"]))
     return pieces
 
 

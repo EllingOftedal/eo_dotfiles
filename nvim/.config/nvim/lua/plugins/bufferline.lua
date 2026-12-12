@@ -3,6 +3,9 @@ return {
   opts = function(_, opts)
     opts.options = opts.options or {}
     opts.options.numbers = "ordinal"
+    -- Role colours instead of catppuccin's bufferline theme (lua/theme/init.lua).
+    -- Read at start-up: after a palette change, restart Neovim to update the buffer line.
+    opts.highlights = require("theme").bufferline_highlights()
   end,
 
   keys = (function()

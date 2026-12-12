@@ -37,6 +37,8 @@ button:hover {
 /* Workspace nodes are drawn by scripts/niri_nodes.py as Pango markup, which carries its
    own colours (nodes-palette.toml). Only spacing is set here. */
 #custom-niri-nodes {
+    /* One font for every glyph of the module, so nodes and connectors share metrics. */
+    font-family: "JetBrainsMono Nerd Font";
     padding: 0 6px;
     margin: 0 4px;
 }

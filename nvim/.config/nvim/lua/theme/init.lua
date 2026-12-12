@@ -306,6 +306,55 @@ function M.add_neogit(groups, r, diff)
   end
 end
 
+--- Highlights for bufferline.nvim, in its own `highlights` option format. They replace
+--- catppuccin's bufferline theme, which draws the active-buffer indicator and the
+--- modified marker in one of its accent colours and the close button in red.
+--- Each element exists in three states: other buffers, buffers visible in another window
+--- (`_visible`) and the current buffer (`_selected`).
+function M.bufferline_highlights()
+  local r = palette().roles
+  local states = {
+    [""] = { bg = r.bg_alt, text = r.fg_muted },
+    _visible = { bg = r.bg_alt, text = r.fg_dim },
+    _selected = { bg = r.bg, text = r.fg },
+  }
+  local highlights = {
+    fill = { bg = r.bg_alt },
+    offset_separator = { fg = r.line, bg = r.bg },
+    tab = { fg = r.fg_muted, bg = r.bg_alt },
+    tab_selected = { fg = r.fg, bg = r.bg, bold = true },
+    tab_close = { fg = r.fg_muted, bg = r.bg_alt },
+    tab_separator = { fg = r.bg_alt, bg = r.bg_alt },
+    tab_separator_selected = { fg = r.bg_alt, bg = r.bg },
+    trunc_marker = { fg = r.fg_muted, bg = r.bg_alt },
+    -- The bar before the current buffer is "active now"; in another window it is "seen".
+    indicator_selected = { fg = r.frontier, bg = r.bg },
+    indicator_visible = { fg = r.visited, bg = r.bg_alt },
+  }
+  -- Diagnostics are real statuses: the buffer name and its count take the status role.
+  local severities = { error = r.error, warning = r.warn, info = r.info, hint = r.hint }
+  for suffix, state in pairs(states) do
+    local selected = suffix == "_selected"
+    local name = suffix == "" and "background" or ("buffer" .. suffix)
+    highlights[name] = { fg = state.text, bg = state.bg, bold = selected }
+    highlights["duplicate" .. suffix] = { fg = r.fg_muted, bg = state.bg }
+    highlights["numbers" .. suffix] = { fg = selected and r.fg_dim or r.fg_muted, bg = state.bg }
+    highlights["separator" .. suffix] = { fg = r.bg_alt, bg = state.bg }
+    -- Closing is an action, not an error.
+    highlights["close_button" .. suffix] = { fg = selected and r.fg_dim or r.fg_muted, bg = state.bg }
+    -- Unsaved changes: "changed" is info (theme/SPEC.md, rule 6).
+    highlights["modified" .. suffix] = { fg = r.info, bg = state.bg }
+    -- Letters shown while picking a buffer: a choice to commit.
+    highlights["pick" .. suffix] = { fg = r.route, bg = state.bg, bold = true }
+    highlights["diagnostic" .. suffix] = { fg = r.fg_dim, bg = state.bg }
+    for severity, colour in pairs(severities) do
+      highlights[severity .. suffix] = { fg = colour, bg = state.bg, bold = selected }
+      highlights[severity .. "_diagnostic" .. suffix] = { fg = colour, bg = state.bg }
+    end
+  end
+  return highlights
+end
+
 --- Options for `require("catppuccin").setup()`.
 --- `custom_highlights` is a table of plain values. Whether catppuccin's cache notices a
 --- palette change by itself at startup is unconfirmed; M.reload() compiles explicitly.

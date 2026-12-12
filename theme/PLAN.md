@@ -870,6 +870,13 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Per-output bars use Waybar's `WAYBAR_OUTPUT_NAME` (`waybar-custom(5)`). Scroll switches workspaces; clicking a single node is not possible in one label.
 - `pyproject.toml` and the check commands in `CLAUDE.md` now include `waybar`.
 
+### Waybar node polish and Neovim buffer line (Architect feedback, 2026-12-12)
+
+- Cause of the misaligned nodes: the bar's font list (FontAwesome, Roboto, Helvetica, Arial) names no installed font, so the geometric shapes fell back per glyph; U+25C9 is missing from several sans fonts that have U+25CB and U+25CF, so the three nodes could not all come from one font. `fc-match` is not usable in the sandbox (no `/etc/fonts/fonts.conf`); coverage was checked with `fc-list :charset=`.
+- Glyphs now: nodes U+F10C, U+F111, U+F192 (the Nerd Font's Font Awesome range, present only in JetBrainsMono Nerd Font here); connectors U+2501 and U+2500; one column glyph U+25AA. `#custom-niri-nodes` sets `font-family: "JetBrainsMono Nerd Font"`, which contains all six. No Pango `rise` is used. [U] on screen.
+- The column frame is one constant, `COLUMN_FRAME`, set to `FRAME_BRACKETS` or `FRAME_THIN_SPACES`.
+- Buffer line: catppuccin's bufferline theme (`lua/catppuccin/special/bufferline.lua` at the pinned commit) draws `indicator_selected`, `indicator_visible` and `modified*` in its `peach` slot, which the palette maps to `number`, and `close_button_selected` and `tab_close` in red. `M.bufferline_highlights()` replaces it: indicator `frontier` (current) and `visited` (visible elsewhere), modified `info`, close buttons neutral, pick letters `route`, diagnostics keep the status roles. It is read at start-up through `plugins/bufferline.lua`, so a palette change needs a Neovim restart for the buffer line. [U] on screen, and that the user spec's `opts` function runs after LazyVim's catppuccin one.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.
