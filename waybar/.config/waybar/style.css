@@ -34,63 +34,11 @@ button:hover {
     box-shadow: inset 0 -2px @line;
 }
 
-/* Workspaces: one pathfinding node per workspace (theme/SPEC.md, rule 2).
-   Order matters: default, connectors, .empty, .active, .focused, .urgent. A focused
-   workspace is also .active, so .focused must come later to win.
-
-   GTK CSS has no ::before/::after, so a connector cannot be an element of its own. It is
-   a background image on the right-hand button of each pair: a solid-colour gradient,
-   sized to a short horizontal bar and placed in that button's left padding. */
-#workspaces button {
-    /* Left padding is the room for the connector; the node glyph follows it. */
-    padding: 0 0 0 22px;
-    min-width: 0;
-    background-color: transparent;
-    background-repeat: no-repeat;
-    background-position: 3px center;
-    /* Occupied: seen, not active. */
-    color: @visited;
-}
-
-/* The first node has nothing to its left. */
-#workspaces button:first-child {
-    padding-left: 4px;
-}
-
-#workspaces button:hover {
-    background-color: @surface;
-}
-
-/* Towards or from an empty workspace: a thin hairline. */
-#workspaces button + button {
-    background-image: linear-gradient(@line, @line);
-    background-size: 16px 1px;
-}
-
-/* Between two occupied workspaces: a committed route segment. */
-#workspaces button:not(.empty) + button:not(.empty) {
-    background-image: linear-gradient(@route, @route);
-    background-size: 16px 2px;
-}
-
-#workspaces button.empty {
-    color: @fg_muted;
-}
-
-/* The visible workspace on this bar's monitor: the place focus returns to. */
-#workspaces button.active {
-    color: @visited;
-    box-shadow: inset 0 -2px @visited;
-}
-
-/* The one focused workspace: active now. The node itself carries the signal. */
-#workspaces button.focused {
-    color: @frontier;
-    box-shadow: none;
-}
-
-#workspaces button.urgent {
-    color: @error;
+/* Workspace nodes are drawn by scripts/niri_nodes.py as Pango markup, which carries its
+   own colours (nodes-palette.toml). Only spacing is set here. */
+#custom-niri-nodes {
+    padding: 0 6px;
+    margin: 0 4px;
 }
 
 #mode {
@@ -120,19 +68,8 @@ button:hover {
     color: @fg_dim;
 }
 
-#window,
-#workspaces {
+#window {
     margin: 0 4px;
-}
-
-/* If workspaces is the leftmost module, omit left margin */
-.modules-left > widget:first-child > #workspaces {
-    margin-left: 0;
-}
-
-/* If workspaces is the rightmost module, omit right margin */
-.modules-right > widget:last-child > #workspaces {
-    margin-right: 0;
 }
 
 #clock {

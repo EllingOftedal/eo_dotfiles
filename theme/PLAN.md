@@ -860,6 +860,16 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Connectors are CSS only: a solid-colour `linear-gradient` as `background-image` on the right-hand button of each pair, sized to a 16px bar in that button's left padding. `route`, 2px, when both buttons are not `.empty`; `line`, 1px, otherwise. GTK 3 CSS has no `::before`/`::after`; it does document `background-image`, `background-size`, `background-position`, `background-repeat`, the `+` combinator, `:not()` and `:first-child` (https://docs.gtk.org/gtk3/css-overview.html, https://docs.gtk.org/gtk3/css-properties.html).
 - Limits: the connector follows the occupied/empty state exactly, but it is a straight bar, not box-drawing characters, and it belongs to the right-hand button, so hovering that button tints the connector's background too. [U]: the stylesheet in real GTK; whether Waybar picks `empty` before `focused` for a focused empty workspace (then it shows the hollow node in `frontier`).
 
+### Waybar column sub-nodes (Architect decision, 2026-12-12)
+
+- `niri/workspaces` is replaced by `custom/niri-nodes`, driven by `waybar/.config/waybar/scripts/niri_nodes.py` (stdlib, follows `niri msg --json event-stream`). Colours are read from `waybar/.config/waybar/nodes-palette.toml`, a new rendered target (`waybar-nodes`). The CSS connector workaround and all `#workspaces` rules are removed.
+- (a) Column index: available. `WindowLayout.pos_in_scrolling_layout` is `Option<(usize, usize)>`, 1-based (column, tile in column); niri's `scrolling.rs` fills it for tiled windows, and `WindowLayoutsChanged` reports changes (niri-ipc `lib.rs` and `src/layout/scrolling.rs` at commit 8ed0da4, the installed 26.04; the field and event names are also present in the installed binary).
+- (b) Viewport: not available, so the in-view state is dropped; every non-focused column is `fg_dim`. The IPC layout carries no view offset, and the scrolling layout code sets only the column and tile index. `tile_pos_in_workspace_view` exists but its documentation does not say when it is set; in the part of `scrolling.rs` read, it is not assigned. [U] for tiled windows on the running system: `niri msg --json windows` shows whether it is ever non-null.
+- docs.rs was refused by the sandbox proxy; the definitions were read from the niri repository instead.
+- Fixtures: `niri-events.jsonl` is hand-written (two outputs, floating, urgency); `niri-events-recorded.jsonl` is the Architect's recording from niri 26.04 (47 events, 14 tiled windows, one output) with titles and process ids removed. The recording confirms the schema and finding (b): `tile_pos_in_workspace_view` is null for all 14 tiled windows. The script now prints nothing until both initial events have arrived, which removes a start-up line with every node empty.
+- Per-output bars use Waybar's `WAYBAR_OUTPUT_NAME` (`waybar-custom(5)`). Scroll switches workspaces; clicking a single node is not possible in one label.
+- `pyproject.toml` and the check commands in `CLAUDE.md` now include `waybar`.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

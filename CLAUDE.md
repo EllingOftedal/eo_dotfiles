@@ -14,7 +14,7 @@ GNU Stow dotfiles for Arch (niri) and WSL. Packages per environment are listed i
 
 ## Python
 
-Python 3.14, standard library only. Ruff for format and lint (`pyproject.toml`).
+Python 3.14, standard library only. Ruff for format and lint (`pyproject.toml`). Besides `theme/`, the Waybar script `waybar/.config/waybar/scripts/niri_nodes.py` is Python; its tests are in `theme/tests/`.
 
 ## Checks
 
@@ -26,13 +26,13 @@ with `-B` and Ruff with `--no-cache`.
 Fast check:
 
 ```bash
-ruff check --no-cache theme && python -B -m theme validate
+ruff check --no-cache theme waybar && python -B -m theme validate
 ```
 
 Full check (Arch only; `render --check` fails if a committed output is stale):
 
 ```bash
-ruff format --no-cache --check theme && ruff check --no-cache theme \
+ruff format --no-cache --check theme waybar && ruff check --no-cache theme waybar \
   && python -B -m unittest discover -s theme/tests -t . \
   && python -B -m theme validate \
   && python -B -m theme render --check
