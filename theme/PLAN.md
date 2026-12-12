@@ -884,6 +884,20 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Every connector is two cells.
 - Overflow: at most `MAXIMUM_COLUMNS_SHOWN` (8) columns; the window puts the focused column fourth and is clamped to the ends. Tests cover 1, 8 and 15 columns with focus at the start, middle and end.
 
+### Mint as language vocabulary (Architect feedback, 2026-12-12)
+
+Role assignments only; no palette value changed.
+
+- Adopted: builtin functions and decorators take `accent_primary` (upright, not bold); user functions stay `function`; builtin types in annotations stay `builtin_var`. Rule recorded in `SPEC.md` ("Who a name belongs to"). The tmTheme follows the same rule (`support.function` and decorator scopes), so bat and Yazi previews agree with Neovim.
+- Adopted: `Directory`, `Title`, `FloatTitle`, `SnacksPickerDirectory` are `accent_primary`. New groups `ThemeDirectoryIcon`, `ThemeRootDirectory`, `ThemeSpecialDirectory`, `ThemeStatusFileName`.
+- Explorer finding: the snacks explorer picks the name highlight from item properties (directory, hidden, ignored, git status), not from the name, and has no option for it. Its formatter honours `item.filename_hl`, so `lua/plugins/explorer.lua` wraps the formatter and sets it for the root and for special directories. Icons per name are supported by mini.icons (`directory` table). Read from the plugin sources at the pinned commits; not run (the plugin directory is not readable from the sandbox).
+- Exception finding: `raise TypeError(...)` is captured as `@type.builtin` and, being a capitalised call, as `@constructor`, which wins the colour while the italic leaks through. `except FileExistsError` is only `@type.builtin`. Fixed with a query capture above `@constructor` for the 70 builtin exception names.
+- `vim` finding: no Treesitter query captures it. catppuccin copies its own `@module` definition (yellow slot, italic) to the old name `@namespace` before the pinned groups are applied; the compiled cache shows `@namespace` in `warn` italic. Which group reached `vim` on screen is not confirmed. Fixed three ways: a Lua query capture `@module.builtin` at priority 130, pins for `@namespace`, `@namespace.builtin`, `@module.builtin`, and a pin for `@lsp.typemod.variable.defaultLibrary`.
+- Found on the way: `@module` was rendered italic (catppuccin merges its own style into a pin that sets none). Module names are now upright.
+- Audit, pinned: `@function.builtin.bash` (was `error` italic), `@variable.parameter.bash` (was `ok`), `@tag.attribute`, `@keyword.import.c`/`.cpp`, `@attribute.c_sharp` (were `warn`), `@markup.strong`, `@markup.italic` (were `error`).
+- Audit, left for a decision: `@label.yaml`, `@property.id.css`, `@property.class.css` (`warn`), `@markup.raw`, `@string.special.url.html` (`ok`), `@character.special.html` (`error`). `@comment.error`/`.warning` and `@markup.list.checked` use status colours for a status and stay.
+- Validation: `accent_primary` against `type` (35.2) and `function` (34.1) added; `visited` (26.0) was already checked.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

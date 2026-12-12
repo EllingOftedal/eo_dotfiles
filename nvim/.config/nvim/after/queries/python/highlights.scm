@@ -28,3 +28,26 @@
 ((identifier) @variable.builtin
   (#any-of? @variable.builtin "self" "cls")
   (#set! priority 105))
+
+; Builtin exceptions are language-provided names wherever they appear. The stock query
+; captures them as @type.builtin, but a call (`raise TypeError("...")`) is also captured as
+; @constructor because the name is capitalised, and that capture wins. This one sits above it.
+; Calls of builtin types (`str(...)`, `float(...)`) are not listed here: they stay calls.
+((call
+  function: (identifier) @type.builtin)
+  (#any-of? @type.builtin
+    "ArithmeticError" "AssertionError" "AttributeError" "BaseException" "BaseExceptionGroup"
+    "BlockingIOError" "BrokenPipeError" "BufferError" "BytesWarning" "ChildProcessError"
+    "ConnectionAbortedError" "ConnectionError" "ConnectionRefusedError" "ConnectionResetError"
+    "DeprecationWarning" "EOFError" "EncodingWarning" "EnvironmentError" "Exception"
+    "ExceptionGroup" "FileExistsError" "FileNotFoundError" "FloatingPointError" "FutureWarning"
+    "GeneratorExit" "IOError" "ImportError" "ImportWarning" "IndentationError" "IndexError"
+    "InterruptedError" "IsADirectoryError" "KeyError" "KeyboardInterrupt" "LookupError"
+    "MemoryError" "ModuleNotFoundError" "NameError" "NotADirectoryError" "NotImplementedError"
+    "OSError" "OverflowError" "PendingDeprecationWarning" "PermissionError" "ProcessLookupError"
+    "PythonFinalizationError" "RecursionError" "ReferenceError" "ResourceWarning" "RuntimeError"
+    "RuntimeWarning" "StopAsyncIteration" "StopIteration" "SyntaxError" "SyntaxWarning"
+    "SystemError" "SystemExit" "TabError" "TimeoutError" "TypeError" "UnboundLocalError"
+    "UnicodeDecodeError" "UnicodeEncodeError" "UnicodeError" "UnicodeTranslateError"
+    "UnicodeWarning" "UserWarning" "ValueError" "Warning" "ZeroDivisionError")
+  (#set! priority 105))

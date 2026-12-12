@@ -49,13 +49,25 @@ function M.highlights()
     FloatBorder = { fg = r.line },
     Pmenu = { fg = r.fg, bg = r.surface },
     PmenuSel = { fg = r.fg, bg = r.selection },
+    -- Identity: mint names the places (directories, titles), as it names the language's
+    -- own words in code. Explorer groups: lua/plugins/explorer.lua.
     Title = { fg = r.accent_primary, style = { "bold" } },
+    FloatTitle = { fg = r.accent_primary, style = { "bold" } },
+    Directory = { fg = r.accent_primary },
+    SnacksPickerDirectory = { fg = r.accent_primary },
+    ThemeDirectoryIcon = { fg = r.accent_primary },
+    ThemeRootDirectory = { fg = r.accent_primary, style = { "bold" } },
+    ThemeSpecialDirectory = { fg = r.syntax_type },
+    ThemeStatusFileName = { fg = r.accent_primary, style = { "bold" } },
 
     -- Syntax. Every group is pinned by role: catppuccin maps many unrelated groups to one
     -- colour name, so recolouring names alone is too coarse. Hierarchy:
     --   definition names (function, class): role colour + bold
     --   body (keyword, type usage, parameter, number): role colour
     --   strings recede (dimmer than fg); docstrings, self/cls and comments recede further.
+    -- Who a name belongs to (theme/SPEC.md): mint = the language's vocabulary (keywords,
+    -- builtin functions, decorators); azure = your functions; apricot = named types and
+    -- classes; grey italic = language-provided types, globals and self/cls.
     -- Emphasis marks definitions; usages are plain colour (theme/SPEC.md). Functions and
     -- classes: bold at the definition. Parameters and fields: italic at the definition,
     -- upright as keyword names at call sites. Names the language provides (self, cls, builtin
@@ -87,13 +99,18 @@ function M.highlights()
     ["@function.method"] = { fg = r.syntax_function, style = { "bold" } },
     ["@function.call"] = { fg = r.syntax_function },
     ["@function.method.call"] = { fg = r.syntax_function },
+    -- Builtin functions are vocabulary: mint, upright, not bold.
     -- `str(...)`, `float(...)` are captured as @type.builtin first, then as @function.builtin.
     -- Neovim merges the styles of stacked captures, so the builtin-type italic would leak
     -- into the call. `nocombine` makes this group replace what is below it.
-    ["@function.builtin"] = { fg = r.syntax_function, style = { "nocombine" } },
+    ["@function.builtin"] = { fg = r.accent_primary, style = { "nocombine" } },
+    ["@function.builtin.bash"] = { fg = r.accent_primary, style = { "nocombine" } },
     ["@function.macro"] = { fg = r.syntax_function },
-    ["@attribute"] = { fg = r.syntax_function }, -- decorators
-    ["@attribute.builtin"] = { fg = r.syntax_function },
+    -- Decorators (name and `@`); their arguments keep their own roles. `nocombine`: an
+    -- upper-case decorator is also captured as @constructor.
+    ["@attribute"] = { fg = r.accent_primary, style = { "nocombine" } },
+    ["@attribute.builtin"] = { fg = r.accent_primary, style = { "nocombine" } },
+    ["@attribute.c_sharp"] = { fg = r.accent_primary },
     ["@type"] = { fg = r.syntax_type },
     -- Names the language provides recede; names defined in the code stand out.
     ["@type.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } },
@@ -120,19 +137,37 @@ function M.highlights()
     -- italic of the @variable.parameter capture underneath from showing through.
     ["@variable.parameter.usage"] = { fg = r.syntax_parameter, style = { "nocombine" } },
     ["@variable.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } }, -- self, cls
-    ["@module"] = { fg = r.fg_dim },
+    ["@variable.parameter.bash"] = { fg = r.syntax_parameter },
+    -- Module names are yours or a package's: upright. The empty style is deliberate; without
+    -- it catppuccin merges its own italic into the group.
+    ["@module"] = { fg = r.fg_dim, style = {} },
+    -- Globals the language provides (`vim`, `string`, `os` in Lua). `@namespace` is the old
+    -- name of `@module`; catppuccin keeps a copy of its own definition under that name
+    -- (a status colour, italic), which a pin on `@module` does not reach.
+    ["@module.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } },
+    ["@namespace"] = { fg = r.fg_dim, style = {} },
+    ["@namespace.builtin"] = { fg = r.syntax_builtin_var, style = { "italic" } },
+    -- Other groups catppuccin paints in a status colour although nothing is wrong.
+    ["@tag.attribute"] = { fg = r.syntax_parameter, style = {} },
+    ["@keyword.import.c"] = { fg = r.syntax_keyword },
+    ["@keyword.import.cpp"] = { fg = r.syntax_keyword },
+    ["@markup.strong"] = { fg = r.fg, style = { "bold" } },
+    ["@markup.italic"] = { fg = r.fg, style = { "italic" } },
     ["@operator"] = { fg = r.fg_dim },
 
     -- LSP semantic tokens outrank Treesitter (priority 125+ against 100), so the same roles
     -- are pinned here. `declaration`/`definition` modifiers carry the bold.
     ["@lsp.type.function"] = { fg = r.syntax_function },
     ["@lsp.type.method"] = { fg = r.syntax_function },
-    ["@lsp.type.decorator"] = { fg = r.syntax_function },
+    ["@lsp.type.decorator"] = { fg = r.accent_primary },
     ["@lsp.typemod.function.declaration"] = { fg = r.syntax_function, style = { "bold" } },
     ["@lsp.typemod.function.definition"] = { fg = r.syntax_function, style = { "bold" } },
     ["@lsp.typemod.method.declaration"] = { fg = r.syntax_function, style = { "bold" } },
     ["@lsp.typemod.method.definition"] = { fg = r.syntax_function, style = { "bold" } },
-    ["@lsp.typemod.function.defaultLibrary"] = { fg = r.syntax_function },
+    ["@lsp.typemod.function.defaultLibrary"] = { fg = r.accent_primary },
+    ["@lsp.typemod.function.builtin"] = { fg = r.accent_primary },
+    -- Library globals as lua_ls reports them (`vim`): language-provided, so they recede.
+    ["@lsp.typemod.variable.defaultLibrary"] = { fg = r.syntax_builtin_var, style = { "italic" } },
     ["@lsp.type.class"] = { fg = r.syntax_type },
     ["@lsp.type.type"] = { fg = r.syntax_type },
     ["@lsp.type.enum"] = { fg = r.syntax_type },

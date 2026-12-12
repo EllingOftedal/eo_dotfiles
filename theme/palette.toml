@@ -94,6 +94,9 @@ separation = [
     # Design rule 3: status colours never share a hue with path colours.
     { first = ["frontier", "route", "visited"], second = ["ok", "warn", "error", "info", "hint"] },
     { first = ["accent_primary"], second = ["route", "ok", "visited"] },
+    # Mint is the language's vocabulary (keywords, builtin functions, decorators) and the
+    # directory colour: it sits next to your own functions and named types.
+    { first = ["accent_primary"], second = ["syntax_type", "syntax_function"] },
     # Design rule 1, amended: type may lean orange only while it stays far from frontier.
     { first = ["frontier"], second = ["syntax_type"], minimum = 16.0 },
     { first = ["frontier"], second = ["syntax_number"] },

@@ -70,13 +70,24 @@
 		</dict>
 		<dict>
 			<key>name</key>
-			<string>Function call, builtin function, decorator</string>
+			<string>Function call</string>
 			<key>scope</key>
-			<string>support.function, variable.function, meta.function-call, meta.annotation, entity.name.decorator, punctuation.definition.annotation, entity.name.function.decorator</string>
+			<string>variable.function, meta.function-call</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
 				<string>@@{syntax_function}</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Language vocabulary: builtin function, decorator</string>
+			<key>scope</key>
+			<string>support.function, meta.annotation, entity.name.decorator, punctuation.definition.annotation, entity.name.function.decorator</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>@@{accent_primary}</string>
 			</dict>
 		</dict>
 		<dict>

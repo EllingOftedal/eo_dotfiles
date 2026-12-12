@@ -61,14 +61,14 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 
 | Role | Used for | Style |
 |---|---|---|
-| `keyword` | keywords (same value as `accent_primary`) | regular |
-| `function` | function and method names, builtin functions, decorators | bold on definitions, regular on calls (including calls of builtin types such as `str(...)`) |
+| `keyword` | keywords (same value as `accent_primary`). Builtin functions (`len`, `isinstance`, `require`) and decorators (`@dataclass`, `@property`) take `accent_primary` too | regular, never bold |
+| `function` | names of functions and methods you or a library define | bold on definitions, regular on calls |
 | `type` | class names and type usages | bold on class definitions, regular elsewhere |
 | `parameter` | parameters in definitions, annotated field declarations in a class body, keyword-argument names in calls | italic at the definition (signature, field declaration), regular at call sites |
 | `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
 | `string` | strings | regular |
 | `string_doc` | docstrings | regular |
-| `builtin_var` | names the language provides: `self`, `cls`, builtin types (`str`, `int`) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
+| `builtin_var` | names the language provides that are not called: `self`, `cls`, builtin types in annotations (`str`, `int`), builtin exceptions (`TypeError`, also in `raise TypeError(...)`), library globals (`vim` in Lua) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
 | `comment` | comments | italic |
 
 Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
@@ -81,7 +81,11 @@ Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
 
 **Emphasis marks definitions; usages are plain colour.** Functions and classes are bold where they are defined and regular where they are used. Parameters and fields are italic where they are defined and regular as keyword names at call sites. Apart from that, italic is used only for names the language provides (`builtin_var`) and for comments. Docstrings are upright: their colour alone makes them recede. Attribute access (`self.x`) stays `fg`.
 
-Names you define stand out (bold definitions, full colour); names the language provides recede. Builtin function calls such as `float(...)` stay `function`.
+**Who a name belongs to.** Mint (`accent_primary`) is the language's vocabulary: keywords, builtin functions and decorators. Azure (`function`) is your functions. Apricot (`type`) is named types and classes. Grey italic (`builtin_var`) is language-provided types, globals and `self`/`cls`.
+
+A builtin type that is called (`str(...)`, `float(...)`) is a builtin function: mint, upright. The same name in an annotation is `builtin_var`. A decorator's arguments keep their own roles. Names you define stand out (bold definitions, full colour); of the names the language provides, the ones that act (vocabulary) are mint and the ones that only label recede.
+
+The same rule outside code: directories are the vocabulary of the file system. Directory names and icons are `accent_primary`, the project root is bold, files are `fg`, and a short list of special directories (`src`, `tests`, `docs`, `.github`) takes `type`. Titles and the status line's file name are `accent_primary`.
 
 `function` must not sit below `string` (enforced with a 0.5 L* margin). Known limit: `string` (L* 75.5) is still lighter than `parameter` and `number` (L* 71 to 72); relative to those two, strings recede through low chroma, not lightness.
 
@@ -143,6 +147,7 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 - `type`/`frontier` at ΔE 16 (rule 1 exception); `number`/`frontier`
 - `type` against `warn`, `function`, `info`, `number`
 - `function` against `info`, `route`, `fg`
+- `accent_primary` against `type`, `function`: vocabulary sits next to your functions and named types
 - `number` against `error`, `string`
 - `parameter` against `string`, `error`
 - `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
