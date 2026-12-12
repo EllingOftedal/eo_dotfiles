@@ -179,6 +179,8 @@ function M.highlights()
     groups["GitSignsStaged" .. kind] = { fg = r.route }
   end
 
+  M.add_neogit(groups, r, diff)
+
   -- Diagnostics use the status roles in every form they take.
   local severities = { Error = r.error, Warn = r.warn, Info = r.info, Hint = r.hint, Ok = r.ok }
   for severity, colour in pairs(severities) do
@@ -190,6 +192,118 @@ function M.highlights()
   end
 
   return groups
+end
+
+--- Neogit. Group names are from neogit's lua/neogit/lib/hl.lua. Status roles appear only
+--- where git reports a status (added, changed, removed, conflict, signature); the branch,
+--- remote, tag and counts are labels, not statuses.
+function M.add_neogit(groups, r, diff)
+  local bold = { "bold" }
+  local neogit = {
+    -- Head line. The checked-out branch is the chosen one: route.
+    Branch = { fg = r.route, style = bold },
+    BranchHead = { fg = r.route, style = { "bold", "underline" } },
+    Remote = { fg = r.fg_dim, style = bold },
+    TagName = { fg = r.accent_secondary },
+    TagDistance = { fg = r.fg_dim },
+    UnmergedInto = { fg = r.fg_dim, style = bold },
+    UnpushedTo = { fg = r.fg_dim, style = bold },
+    UnpulledFrom = { fg = r.fg_dim, style = bold },
+    SubtleText = { fg = r.fg_muted }, -- object ids, stashes, finished rebase steps
+
+    -- Sections.
+    SectionHeader = { fg = r.accent_primary, style = bold },
+    SectionHeaderCount = { fg = r.fg_dim },
+    FilePath = { fg = r.fg },
+    -- The item an operation is at right now (rebase step, bisect position): active now.
+    ActiveItem = { fg = r.bg, bg = r.frontier, style = bold },
+
+    -- File states: added = ok, changed = info, removed = error, conflict = warn.
+    ChangeModified = { fg = r.info },
+    ChangeUpdated = { fg = r.info },
+    ChangeRenamed = { fg = r.info },
+    ChangeCopied = { fg = r.info },
+    ChangeAdded = { fg = r.ok },
+    ChangeNewFile = { fg = r.ok },
+    ChangeDeleted = { fg = r.error },
+    ChangeUnmerged = { fg = r.warn },
+
+    -- Diffs.
+    DiffAdd = { fg = r.ok, bg = diff.added },
+    DiffAddHighlight = { fg = r.ok, bg = diff.added_strong },
+    DiffAddCursor = { fg = r.ok, bg = r.surface },
+    DiffAddInline = { fg = r.fg, bg = diff.added_strong },
+    DiffAdditions = { fg = r.ok },
+    DiffDelete = { fg = r.error, bg = diff.removed },
+    DiffDeleteHighlight = { fg = r.error, bg = diff.removed_strong },
+    DiffDeleteCursor = { fg = r.error, bg = r.surface },
+    DiffDeleteInline = { fg = r.fg, bg = diff.removed_strong },
+    DiffDeletions = { fg = r.error },
+    DiffContext = { bg = r.bg },
+    DiffContextHighlight = { bg = r.surface },
+    DiffContextCursor = { bg = r.surface },
+    DiffHeader = { fg = r.accent_primary, bg = r.surface, style = bold },
+    DiffHeaderHighlight = { fg = r.fg, bg = r.selection, style = bold },
+    HunkHeader = { fg = r.fg_dim, bg = r.surface, style = bold },
+    HunkHeaderHighlight = { fg = r.fg, bg = r.selection, style = bold },
+    HunkHeaderCursor = { fg = r.fg, bg = r.selection, style = bold },
+    HunkMergeHeader = { fg = r.fg_dim, bg = r.surface, style = bold },
+    HunkMergeHeaderHighlight = { fg = r.fg, bg = r.selection, style = bold },
+    HunkMergeHeaderCursor = { fg = r.fg, bg = r.selection, style = bold },
+    CommitViewHeader = { fg = r.fg, bg = r.surface, style = bold },
+    FloatHeader = { fg = r.fg_dim, bg = r.bg_alt, style = bold },
+    FloatHeaderHighlight = { fg = r.accent_primary, bg = r.surface, style = bold },
+
+    -- Popups: keys to press are identity-coloured; an enabled switch is chosen (route).
+    PopupSectionTitle = { fg = r.fg, style = bold },
+    PopupBranchName = { fg = r.route },
+    PopupSwitchKey = { fg = r.accent_primary },
+    PopupOptionKey = { fg = r.accent_primary },
+    PopupConfigKey = { fg = r.accent_primary },
+    PopupActionKey = { fg = r.accent_primary },
+    PopupSwitchEnabled = { fg = r.route },
+    PopupOptionEnabled = { fg = r.route },
+    PopupConfigEnabled = { fg = r.route },
+
+    -- Commit signatures are real statuses.
+    SignatureGood = { fg = r.ok },
+    SignatureBad = { fg = r.error, style = bold },
+    SignatureMissing = { fg = r.fg_muted },
+    SignatureNone = { fg = r.fg_muted },
+    SignatureGoodUnknown = { fg = r.info },
+    SignatureGoodExpired = { fg = r.warn },
+    SignatureGoodExpiredKey = { fg = r.warn },
+    SignatureGoodRevokedKey = { fg = r.error },
+  }
+  for name, spec in pairs(neogit) do
+    groups["Neogit" .. name] = spec
+  end
+
+  -- Staged entries are committed to the index: route (theme/SPEC.md, rule 6).
+  for _, code in ipairs({ "M", "A", "N", "D", "C", "U", "R", "T" }) do
+    groups["NeogitChange" .. code .. "staged"] = { fg = r.route }
+  end
+
+  -- Log graph lanes only need to differ from each other, so none uses a status role or
+  -- frontier. "Red", "Yellow" and "Orange" are neogit's lane names, not meanings.
+  local lanes = {
+    Author = r.fg_dim,
+    White = r.fg,
+    Gray = r.fg_muted,
+    Blue = r.syntax_function,
+    Purple = r.syntax_parameter,
+    Cyan = r.route,
+    Green = r.accent_primary,
+    Yellow = r.accent_secondary,
+    Orange = r.syntax_type,
+    Red = r.syntax_number,
+  }
+  for lane, colour in pairs(lanes) do
+    groups["NeogitGraph" .. lane] = { fg = colour }
+    if lane ~= "Author" then
+      groups["NeogitGraphBold" .. lane] = { fg = colour, style = bold }
+    end
+  end
 end
 
 --- Options for `require("catppuccin").setup()`.

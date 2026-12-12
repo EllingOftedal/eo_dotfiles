@@ -50,25 +50,14 @@
     //         "default": ""
     //     }
     // },
+    // One pathfinding node per workspace (theme/SPEC.md, rule 2). Colours and the
+    // connectors between nodes are drawn in style.css from the button state classes.
     "niri/workspaces": {
-        "format": "{icon} {windows}",
-        "format-window-separator": " ",
-        "window-rewrite-default": "",
-        "window-rewrite": {
-            "app_id<firefox>": "",
-            "app_id<dolphin>": "",
-            "app_id<org.gnome.Nautilus>": "",
-            "app_id<thunar>": "",
-            "app_id<foot>": ""
-        },
+        "format": "{icon}",
         "format-icons": {
-            "1": "1",
-            "2": "2",
-            "3": "3",
-            "4": "4",
-            "5": "5",
-            "active": "",
-            "default": ""
+            "empty": "○",
+            "focused": "◉",
+            "default": "●"
         }
     },
     "keyboard-state": {

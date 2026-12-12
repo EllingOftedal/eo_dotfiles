@@ -1,0 +1,11 @@
+# Opens in its own Ghostty window with app ID dev.lazygit, so the bar can show a
+# distinct icon for it. Overrides the system entry of the same name, if there is one.
+[Desktop Entry]
+Type=Application
+Name=lazygit
+Comment=Terminal UI for git
+Icon=git
+Exec=ghostty --class=dev.lazygit -e lazygit
+Terminal=false
+StartupWMClass=dev.lazygit
+Categories=Development;

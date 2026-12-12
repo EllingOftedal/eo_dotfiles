@@ -4,3 +4,4 @@ waybar
 ghostty
 fuzzel
 mako
+launchers

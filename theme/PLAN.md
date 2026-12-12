@@ -847,6 +847,19 @@ Verdict: Approve, no findings. Architect decisions recorded: the flat Waybar sty
 - Decisions made by the implementer, open to change: executables are plain (not a status); copied is `info` because `route` is taken by "selected"; cut is `warn`; image, media and archive name colours are dropped; the mode block is `frontier` in every mode.
 - New contrast rules (97 rules in total): `frontier` on `selection` 5.25, `visited` on `surface` 3.51 (minimum 3, inactive label), `fg_dim` on `surface` 6.48, `fg_dim` on `bg_alt` 7.60, `bg` on `info` 6.89, `bg` on `warn` 11.29.
 
+### Waybar window icons and Neogit (Architect feedback, 2026-12-12)
+
+- Window icons come from `niri/workspaces` (`{windows}` with `window-rewrite`, Waybar 0.16.0, `waybar-niri-workspaces(5)`). The "?" was the configured default glyph, a question-mark icon. Added mappings for `com.mitchellh.ghostty`, `Alacritty`, `dev.yazi`, `dev.lazygit`, `dev.btop`; the default is now a plain window glyph. All glyphs are in the Font Awesome range of JetBrainsMono Nerd Font (checked with `fc-list :charset=`). App IDs are from the tools' documentation (`ghostty +show-config --default --docs`: default class `com.mitchellh.ghostty`; `alacritty --help`: default `Alacritty`), not from `niri msg windows`, which has no socket in the sandbox.
+- New Stow package `launchers` (in `packages/arch.txt`): desktop entries that start Yazi, btop and lazygit as `ghostty --class=dev.<name> -e <name>`. `yazi.desktop` and `btop.desktop` override the system entries of the same name. [U]: the windows really report those app IDs.
+- **Needs decision:** per-window icon colours. `{windows}` is one text label per workspace button, so a single window's glyph cannot be styled, and the module exposes the focused window only in `workspace-taskbar` mode (`.niri-taskbar-btn.focused`), which draws the applications' own image icons instead of glyphs. Not changed.
+- Neogit: 89 groups pinned by role in `M.add_neogit` (`lua/theme/init.lua`), with names taken from neogit's `lua/neogit/lib/hl.lua` at the pinned commit. Branch `route`, remote `fg_dim`, tag `accent_secondary`, counts and distances `fg_dim`, section headers `accent_primary`, staged entries `route`, file states and signatures keep status roles, log-graph lanes use non-status roles and never `frontier`. [U] on screen.
+
+### Waybar workspaces as nodes (Architect decision, 2026-12-12)
+
+- Per-window glyphs removed (`{windows}`, `window-rewrite`). One node per workspace through `format-icons` (`empty`, `focused`, `default`); the launcher entries and `dev.*` app IDs stay.
+- Connectors are CSS only: a solid-colour `linear-gradient` as `background-image` on the right-hand button of each pair, sized to a 16px bar in that button's left padding. `route`, 2px, when both buttons are not `.empty`; `line`, 1px, otherwise. GTK 3 CSS has no `::before`/`::after`; it does document `background-image`, `background-size`, `background-position`, `background-repeat`, the `+` combinator, `:not()` and `:first-child` (https://docs.gtk.org/gtk3/css-overview.html, https://docs.gtk.org/gtk3/css-properties.html).
+- Limits: the connector follows the occupied/empty state exactly, but it is a straight bar, not box-drawing characters, and it belongs to the right-hand button, so hovering that button tints the connector's background too. [U]: the stylesheet in real GTK; whether Waybar picks `empty` before `focused` for a focused empty workspace (then it shows the hollow node in `frontier`).
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.
