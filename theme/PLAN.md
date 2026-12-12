@@ -176,7 +176,7 @@ Nudge suggestion: step the offending colour's Lab lightness (contrast) or hue/ch
 
 ### Template context and delimiter
 
-Each role is exposed in the formats apps need: `bg` (`#0b1210`), `bg_hex` (`0b1210`), `bg_rgb` (`11, 18, 16`), and single decimal channels `bg_red`, `bg_green`, `bg_blue` (added in M6). Derived values join the same namespace (`ansi_0` … `ansi_15`, `ramp_*`). The choice of format is made in the template.
+Each role is exposed in the formats apps need: `bg` (`#0b1210`), `bg_hex` (`0b1210`), `bg_rgb` (`11, 18, 16`), single decimal channels `bg_red`, `bg_green`, `bg_blue` (added in M6), and `bg_sgr` (`38;2;11;18;16`, truecolour escape parameters for `LS_COLORS` and `EZA_COLORS`). Derived values join the same namespace (`ansi_0` … `ansi_15`, `ramp_*`). The choice of format is made in the template.
 
 Templates use a `string.Template` subclass with `delimiter = "@@"`, so placeholders read `@@{frontier}`. Reason: Starship, zsh and fzf files are full of `$`, and GTK CSS uses `@`. Scratch-tested **[V]**: `$directory` and `@define-color` pass through untouched. `substitute` (not `safe_substitute`) is used, so an unknown role is an error.
 
@@ -928,6 +928,43 @@ Architect decisions, relayed and then confirmed by the Architect's own approval 
 - Section 2 said `reload.py` knows nothing about apps. It now knows Neovim's socket discovery and two of its error codes; the alternative was a shell pipeline in the registry.
 - Nothing was reloaded, signalled or notified by the implementer. Exercised: `render --reload --dry-run`, `reload --dry-run`, the two refusals, and the tests. The keybind line was checked with `niri validate` on a scratch copy before it went into the live config.
 - [U], for the Architect's first run: the Neovim socket names; that the toast replaces instead of stacking; that `bat cache --build` stays under the 10 s limit; that niri picks up the new bind without a restart; a visible colour change in Ghostty.
+
+### Terminal colours and tinted `fg` (Architect task, 2026-12-12; review round 12)
+
+M7 is confirmed live by the Architect: `theme reload` reloaded the apps, the keybind toast appeared, and Ghostty showed the colour change.
+
+**`fg`.** Now the tinted value (same L*, chroma 10.2, was 6.6); the neutral is kept as a commented alternative next to it in `palette.toml`. New required rule: `accent_primary`/`fg` at ΔE 15, measured 16.94. Every other rule that moved: `fg` on `bg` 12.60 to 12.62, on `selection` 8.21 to 8.23, on `surface` 11.17 to 11.19; `fg`/`function` 23.68 to 24.98; L* 84.40 to 84.45; `fg` above `string` 8.94 to 9.00; `frontier`/`ansi_7` 34.78 to 37.03; `frontier`/`ansi_15` 36.90 to 39.00. Nothing failed; the two advisories are unchanged. 100 rules.
+
+Outputs whose content changed (13): bat, fuzzel, fzf, ghostty, mako, nvim, tmux, waybar, yazi-syntax, yazi-theme, and three that are installed by hand: **alacritty**, **limine**, **vt-palette** (R12-1). Unchanged: delta, niri, starship, yazi-flavor, tuigreet, waybar-nodes. The installed Limine fragment and console palette are stale until parts 2 and 3 of `system-arch/INSTALL.md` are repeated; whether to do that is the Architect's open decision.
+
+**New targets** (both in the `zsh` package, shared):
+
+- `dircolors` → `~/.dircolors`: a complete database, every file kind listed (R12-2, checked: with a partial `LS_COLORS`, GNU ls 9 showed a sticky directory as black on green). The directory and file variants are `0`, which makes ls fall through to `DIR`, `EXEC` or `FILE`; checked on a scratch directory with a sticky directory, a FIFO, an executable and a live and a broken symlink.
+- `zsh` → `~/.zsh-theme.zsh`, sourced by `.zshrc` after oh-my-zsh: loads `~/.dircolors`, copies `LS_COLORS` into the completion `list-colors` style, sets `EZA_COLORS`, the zsh-syntax-highlighting styles and the autosuggestion style (`fg_muted`). Loads `zsh/nearcolor` when the terminal does not announce truecolour.
+
+The renderer gained the `_sgr` format (`38;2;r;g;b`).
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R12-1 (Medium): manually installed outputs go stale; tmux missing from the brief's list | Adopted | `render --check` before rendering listed the 13 stale outputs | Listed above with the manual ones marked; `render` now prints a `manual` line for each |
+| R12-2 (Medium): partial `LS_COLORS` keeps built-in defaults | Adopted | Reproduced with `LS_COLORS='di=1' ls` on a sticky directory | Complete database, and a test that fails if a kind is dropped |
+| oh-my-zsh copies `LS_COLORS` into `list-colors`, so set it before oh-my-zsh | Rejected as stated | Read upstream `lib/theme-and-appearance.zsh` and `lib/completion.zsh` (master): `LS_COLORS` is only filled from `~/.dircolors` when empty, and `list-colors` is set to `''`. The installed copy is not readable from the sandbox | The generated file sets the `list-colors` style itself, after oh-my-zsh, which works whichever version is installed |
+| Styles set after the plugin loads; extra keys | Adopted | Style names taken from the plugin's `docs/highlighters/main.md` | 41 styles set, including every one with a non-palette default (the substitution delimiters default to magenta, globbing and history expansion to blue) |
+| `interactive_comments` | Adopted | — | Set in `.zshrc`; a behaviour change: `# text` at the prompt becomes a comment instead of an error |
+| Autosuggestions `fg_muted` | Adopted | — | `ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE` |
+| Executables `fg` bold, not `ok` | Adopted | — | `ok` is a status; rule 3 keeps status colours for status |
+| Commented alternative in `palette.toml` | Adopted | — | No toggle code |
+
+Implementer's calls, open to change:
+
+- eza: installed (0.23.5) but not aliased in any tracked file; `~/.config/zsh/local.zsh` is unreadable here, so whether it is in use is not known. `EZA_COLORS` is set anyway (harmless without eza) rather than a `theme.yml`, because its codes are documented in `eza_colors(5)` and could be tested: file kinds follow `LS_COLORS`, `reset` drops the per-extension colours, and every metadata column is `fg_dim` or `fg_muted`. That includes the git columns: "no other status colours" is applied literally. Giving new/modified/deleted `ok`/`warn`/`error` is a three-value change if wanted.
+- Globbing and history expansion are `accent_secondary` (the shell rewrites them before the command runs); the brief did not name them, and their default is ANSI blue.
+- Expansions and escapes inside strings are `fg`, so the non-literal part stands out from `string`.
+- Unclosed quotes use `string`, like closed ones.
+
+Claude Code (not changed): per the reviewer, version 2.1.337 has `dark-ansi` and `light-ansi` themes ("ANSI colors only"), switched with `/theme` or `/config`. Not checked by the implementer.
+
+[U]: the highlighter and autosuggestion styles on screen (the plugins are not readable from the sandbox; only the generated file was sourced in `zsh -f`); completion menu colours; truecolour through tmux on WSL (risk 4). Not decided: a GTK/libadwaita target (the relayed text left it open), and the Limine and console reinstall.
 
 ### Syntax revision (Architect feedback, 2026-12-09)
 

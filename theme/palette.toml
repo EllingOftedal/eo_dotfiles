@@ -11,7 +11,9 @@ surface   = "#13201b"  # panels, popups, cursorline
 line      = "#22352e"  # hairlines, separators, inactive borders
 selection = "#1d3a30"  # visual mode, selected rows; fg must stay readable on it
 grid      = "#16261f"  # near-invisible decorative contour/grid linework
-fg        = "#c8d6ce"
+# Mild phosphor tint at the same lightness as the neutral it replaced. To go back to the
+# neutral, swap the value for the alternative: "#c8d6ce".
+fg        = "#c2d8cc"
 fg_dim    = "#8fa69c"  # secondary text
 fg_muted  = "#5a7068"  # comments, placeholders, inactive labels
 
@@ -97,6 +99,9 @@ separation = [
     # Mint is the language's vocabulary (keywords, builtin functions, decorators) and the
     # directory colour: it sits next to your own functions and named types.
     { first = ["accent_primary"], second = ["syntax_type", "syntax_function"] },
+    # Body text is tinted towards mint, and mint marks vocabulary inside body text
+    # (commands in the shell, keywords in code, directories in listings).
+    { first = ["accent_primary"], second = ["fg"], minimum = 15.0 },
     # Design rule 1, amended: type may lean orange only while it stays far from frontier.
     { first = ["frontier"], second = ["syntax_type"], minimum = 16.0 },
     { first = ["frontier"], second = ["syntax_number"] },

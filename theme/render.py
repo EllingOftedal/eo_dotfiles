@@ -8,7 +8,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import HexColour, hex_to_rgb_bytes
 
-FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_red", "_green", "_blue")
+FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_sgr", "_red", "_green", "_blue")
 
 THEME_DIRECTORY = Path(__file__).parent
 REPOSITORY_ROOT = THEME_DIRECTORY.parent
@@ -106,7 +106,8 @@ def build_context(*, theme_name: str, colours: dict[str, HexColour]) -> dict[str
     """Build the substitution context for templates.
 
     What: every colour as `role` (`#rrggbb`), `role_hex` (`rrggbb`), `role_rgb`
-    (`r, g, b` in decimal) and one decimal channel each as `role_red`, `role_green`
+    (`r, g, b` in decimal), `role_sgr` (`38;2;r;g;b`, the terminal escape parameters for
+    a truecolour foreground) and one decimal channel each as `role_red`, `role_green`
     and `role_blue`, plus `theme_name`.
     How: `colours` holds the palette roles and the derived colours in one namespace.
     Why: apps disagree on colour syntax; offering the formats here keeps the choice of
@@ -118,6 +119,7 @@ def build_context(*, theme_name: str, colours: dict[str, HexColour]) -> dict[str
         context[colour_name] = hex_colour
         context[f"{colour_name}_hex"] = hex_colour.removeprefix("#")
         context[f"{colour_name}_rgb"] = f"{red}, {green}, {blue}"
+        context[f"{colour_name}_sgr"] = f"38;2;{red};{green};{blue}"
         context[f"{colour_name}_red"] = str(red)
         context[f"{colour_name}_green"] = str(green)
         context[f"{colour_name}_blue"] = str(blue)

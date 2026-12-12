@@ -17,6 +17,11 @@ output = "system-windows/alacritty/directorate-sodium.toml"
 environment = "windows"
 manual_install = "see system-windows/INSTALL.md"
 
+[dircolors]
+template = "dircolors"
+output = "zsh/.dircolors"
+environment = "shared"
+
 [fuzzel]
 template = "fuzzel-theme.ini"
 output = "fuzzel/.config/fuzzel/theme.ini"
@@ -120,3 +125,8 @@ output = "waybar/.config/waybar/nodes-palette.toml"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
 reload_absent_exit_codes = [1]
+
+[zsh]
+template = "zsh-theme.zsh"
+output = "zsh/.zsh-theme.zsh"
+environment = "shared"

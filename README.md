@@ -25,6 +25,8 @@ Colours come from one palette, `theme/palette.toml`, rendered into the packages 
 `python -B -m theme render` (Arch only; outputs are committed). See `theme/SPEC.md`.
 On niri, `Mod+Shift+T` renders and reloads the apps whose files changed;
 `python -B -m theme reload` reloads without rendering.
+Shell colours (`ls`, eza, completion, command-line highlighting) live in `~/.dircolors`
+and `~/.zsh-theme.zsh`; an open shell picks up a new render with `source ~/.zsh-theme.zsh`.
 
 ## Private, untracked files
 - `~/.config/zsh/local.zsh`

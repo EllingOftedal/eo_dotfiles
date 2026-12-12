@@ -24,6 +24,12 @@ eval "$(starship init zsh)"
 # fzf colours, rendered from theme/palette.toml
 [[ -r ~/.config/fzf/theme.zsh ]] && source ~/.config/fzf/theme.zsh
 
+# ls, eza, completion and command-line highlighting colours, rendered from
+# theme/palette.toml. After oh-my-zsh: the highlighter styles need the plugin loaded.
+[[ -r ~/.zsh-theme.zsh ]] && source ~/.zsh-theme.zsh
+# Let `# ...` be a comment at the prompt too, so the highlighter can show it as one.
+setopt interactive_comments
+
 (( $+commands[cplt] )) && eval "$(cplt --shell-setup --agent claude)"
 
 # Private, untracked, machine-specific. Last so it can override anything.

@@ -1,11 +1,11 @@
 # Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
 # Template: theme/templates/ghostty-theme
 background = #0b1210
-foreground = #c8d6ce
+foreground = #c2d8cc
 cursor-color = #ff8a2a
 cursor-text = #0b1210
 selection-background = #1d3a30
-selection-foreground = #c8d6ce
+selection-foreground = #c2d8cc
 split-divider-color = #22352e
 palette = 0=#13201b
 palette = 1=#e0574f
@@ -14,7 +14,7 @@ palette = 3=#e8c547
 palette = 4=#72c4ff
 palette = 5=#cc9fda
 palette = 6=#3fd8e0
-palette = 7=#c8d6ce
+palette = 7=#c2d8cc
 palette = 8=#748b82
 palette = 9=#f96d62
 palette = 10=#b2e68f
@@ -22,4 +22,4 @@ palette = 11=#ffdb5d
 palette = 12=#8adaff
 palette = 13=#e3b5f1
 palette = 14=#5deff7
-palette = 15=#deede4
+palette = 15=#d8efe2

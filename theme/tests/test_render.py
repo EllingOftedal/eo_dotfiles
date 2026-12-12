@@ -76,14 +76,51 @@ class TemplateTests(unittest.TestCase):
             ThemeTemplate("@@{no_such_role}").substitute({})
 
     def test_context_offers_every_format(self) -> None:
-        """Each colour is available as #rrggbb, rrggbb, decimal r, g, b and single channels."""
+        """Each colour is available as #rrggbb, rrggbb, r, g, b, escape parameters and channels."""
         context = build_context(theme_name="name", colours={"bg": "#0b1210"})
         self.assertEqual(context["bg"], "#0b1210")
         self.assertEqual(context["bg_hex"], "0b1210")
         self.assertEqual(context["bg_rgb"], "11, 18, 16")
+        self.assertEqual(context["bg_sgr"], "38;2;11;18;16")
         self.assertEqual(
             (context["bg_red"], context["bg_green"], context["bg_blue"]), ("11", "18", "16")
         )
+
+
+class DircolorsTests(unittest.TestCase):
+    """The ls colour database leaves nothing to the built-in defaults of GNU ls."""
+
+    def test_every_file_kind_is_listed(self) -> None:
+        """An unlisted kind keeps a built-in colour (black on green for /tmp, ...)."""
+        kinds = [
+            "RESET",
+            "NORMAL",
+            "FILE",
+            "DIR",
+            "LINK",
+            "MULTIHARDLINK",
+            "FIFO",
+            "SOCK",
+            "DOOR",
+            "BLK",
+            "CHR",
+            "ORPHAN",
+            "MISSING",
+            "SETUID",
+            "SETGID",
+            "CAPABILITY",
+            "STICKY_OTHER_WRITABLE",
+            "OTHER_WRITABLE",
+            "STICKY",
+            "EXEC",
+        ]
+        (target,) = [target for target in load_targets() if target.name == "dircolors"]
+        listed = [
+            line.split()[0]
+            for line in target.template.read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")
+        ]
+        self.assertEqual(sorted(listed), sorted(kinds))
 
 
 class RegistryTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 # Template: theme/templates/mako-config
 # A notification is not "active now", so nothing here uses frontier.
 background-color=#13201b
-text-color=#c8d6ce
+text-color=#c2d8cc
 border-color=#22352e
 border-size=1
 progress-color=over #2f7f70

@@ -31,7 +31,7 @@ count_selected = { fg = "#0b1210", bg = "#3fd8e0" }
 border_style = { fg = "#22352e" }
 
 [tabs]
-active = { fg = "#c8d6ce", bg = "#1d3a30", bold = true }
+active = { fg = "#c2d8cc", bg = "#1d3a30", bold = true }
 inactive = { fg = "#5a7068", bg = "#070c0a" }
 
 # The mode block is the mode indicator: frontier in every mode, as in Neovim.
@@ -59,7 +59,7 @@ perm_type = { fg = "#5a7068" }
 perm_read = { fg = "#8fa69c" }
 perm_write = { fg = "#8fa69c" }
 perm_exec = { fg = "#8fa69c" }
-progress_label = { fg = "#c8d6ce", bold = true }
+progress_label = { fg = "#c2d8cc", bold = true }
 progress_normal = { fg = "#2f7f70", bg = "#13201b" }
 progress_error = { fg = "#e0574f", bg = "#13201b" }
 
@@ -80,7 +80,7 @@ btn_yes = { fg = "#0b1210", bg = "#3fd8e0" }
 border = { fg = "#22352e" }
 title = { fg = "#5fd3a6" }
 tbl_col = { fg = "#5fd3a6" }
-tbl_cell = { fg = "#c8d6ce", bg = "#1d3a30" }
+tbl_cell = { fg = "#c2d8cc", bg = "#1d3a30" }
 
 [notify]
 title_info = { fg = "#8c94f2" }
@@ -89,7 +89,7 @@ title_error = { fg = "#e0574f" }
 
 [pick]
 border = { fg = "#22352e" }
-active = { fg = "#c8d6ce", bg = "#1d3a30", bold = true }
+active = { fg = "#c2d8cc", bg = "#1d3a30", bold = true }
 
 [input]
 border = { fg = "#22352e" }
@@ -118,7 +118,7 @@ rules = [
 	{ url = "*/", is = "dummy", fg = "#e0574f" },
 	{ mime = "vfs/{absent,stale}", fg = "#5a7068" },
 	{ url = "*/", fg = "#5fd3a6", bold = true },
-	{ url = "*", fg = "#c8d6ce" },
+	{ url = "*", fg = "#c2d8cc" },
 ]
 
 # Icons keep Yazi 26.9.1's glyph per file type but not its per-type colours (there is no

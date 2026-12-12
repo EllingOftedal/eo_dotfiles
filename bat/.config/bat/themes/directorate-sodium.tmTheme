@@ -14,7 +14,7 @@
 				<key>background</key>
 				<string>#0b1210</string>
 				<key>foreground</key>
-				<string>#c8d6ce</string>
+				<string>#c2d8cc</string>
 				<key>caret</key>
 				<string>#ff8a2a</string>
 				<key>selection</key>
@@ -168,7 +168,7 @@
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
-				<string>#c8d6ce</string>
+				<string>#c2d8cc</string>
 			</dict>
 		</dict>
 		<dict>

@@ -87,6 +87,8 @@ A builtin type that is called (`str(...)`, `float(...)`) is a builtin function: 
 
 The same rule outside code: directories are the vocabulary of the file system. Directory names and icons are `accent_primary`, the project root is bold, files are `fg`, and a short list of special directories (`src`, `tests`, `docs`, `.github`) takes `type`. Titles and the status line's file name are `accent_primary`.
 
+And at the shell prompt: anything that will run (commands, builtins, aliases, functions, reserved words) is `accent_primary`; a command that does not exist is `error`; quoted text is `string`; options are `fg_dim`; an existing path is `fg`, underlined; comments are `fg_muted`. In listings (`ls`, eza, completion menus) directories are `accent_primary` bold, symlinks `route` (a link leads somewhere), broken symlinks `error`, executables `fg` bold (weight, not `ok`: `ok` means "succeeded"), and pipes, sockets and devices `fg_dim`. Nothing else carries a colour; eza's metadata columns are `fg_dim` and `fg_muted`.
+
 `function` must not sit below `string` (enforced with a 0.5 L* margin). Known limit: `string` (L* 75.5) is still lighter than `parameter` and `number` (L* 71 to 72); relative to those two, strings recede through low chroma, not lightness.
 
 ## Design rules
@@ -148,6 +150,7 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 - `type` against `warn`, `function`, `info`, `number`
 - `function` against `info`, `route`, `fg`
 - `accent_primary` against `type`, `function`: vocabulary sits next to your functions and named types
+- `accent_primary`/`fg` at ΔE 15: `fg` is tinted towards mint, and mint marks vocabulary inside body text
 - `number` against `error`, `string`
 - `parameter` against `string`, `error`
 - `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
