@@ -2,7 +2,13 @@
 #   template        file name under theme/templates/
 #   output          path relative to the repository root (first component = Stow package)
 #   environment     "arch", "shared" or "windows"; must match packages/<environment>.txt
-#   reload          command that makes a running app pick the file up (optional)
+#   reload          command that makes a running app pick the file up (optional). Run
+#                   without a shell; a leading "~" in an argument is expanded. Targets
+#                   with the same command share one run. ["@nvim"] is not a program:
+#                   it tells every running Neovim instance to run :ThemeReload.
+#   reload_absent_exit_codes, reload_absent_stderr
+#                   how the reload command says "the app is not running": exit codes,
+#                   and fragments of stderr (optional). Anything else non-zero is a failure.
 #   manual_install  set for files copied by hand outside Stow (optional)
 
 [alacritty]
@@ -21,6 +27,7 @@ template = "ghostty-theme"
 output = "ghostty/.config/ghostty/themes/directorate-sodium"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "ghostty"]
+reload_absent_exit_codes = [1]
 
 [bat]
 template = "syntax.tmTheme"
@@ -53,6 +60,7 @@ environment = "arch"
 template = "nvim-palette.lua"
 output = "nvim/.config/nvim/lua/theme/palette.lua"
 environment = "shared"
+reload = ["@nvim"]
 
 [starship]
 template = "starship.toml"
@@ -64,6 +72,7 @@ template = "tmux-theme.conf"
 output = "tmux/.tmux-theme.conf"
 environment = "shared"
 reload = ["tmux", "source-file", "~/.tmux.conf"]
+reload_absent_stderr = ["no server running", "error connecting to"]
 
 [yazi-flavor]
 template = "yazi-flavor.toml"
@@ -85,6 +94,7 @@ template = "waybar-theme.css"
 output = "waybar/.config/waybar/theme.css"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
+reload_absent_exit_codes = [1]
 
 [limine]
 template = "limine-theme.conf"
@@ -109,3 +119,4 @@ template = "waybar-nodes-palette.toml"
 output = "waybar/.config/waybar/nodes-palette.toml"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
+reload_absent_exit_codes = [1]

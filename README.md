@@ -23,6 +23,8 @@ cat packages/shared.txt packages/wsl.txt | xargs stow -v
 ## Theme
 Colours come from one palette, `theme/palette.toml`, rendered into the packages by
 `python -B -m theme render` (Arch only; outputs are committed). See `theme/SPEC.md`.
+On niri, `Mod+Shift+T` renders and reloads the apps whose files changed;
+`python -B -m theme reload` reloads without rendering.
 
 ## Private, untracked files
 - `~/.config/zsh/local.zsh`

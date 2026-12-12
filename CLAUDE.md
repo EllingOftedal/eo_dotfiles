@@ -10,6 +10,7 @@ GNU Stow dotfiles for Arch (niri) and WSL. Packages per environment are listed i
 - Files with a "generated" header are rendered from `theme/templates/`. Change the template or the palette, then re-render. Never edit the output.
 - `~/.config/{niri,waybar,ghostty,mako,fuzzel,nvim}` are folded symlinks into this repo: a render into those packages is live immediately. Use `--output-root` with a scratch directory to try things out.
 - Do not run `stow`, reload running apps, or touch `/boot` or `/etc`. Report the commands instead.
+  That includes `render --reload`, `render --notify` and `python -m theme reload`: only their `--dry-run` forms are yours to run.
 - Do not commit. Stop after each milestone with a file list and a suggested commit message.
 
 ## Python

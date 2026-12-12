@@ -149,7 +149,7 @@ Proposed `CLAUDE.md` content (short): pointer to `theme/SPEC.md`; rendered files
 | `derive.py` | ANSI 0–15, off-palette mauve, catppuccin grey ramp, from roles | no (catppuccin slot names are data in the template) |
 | `validate.py` | apply contrast and separation rules; produce findings with a suggested nudge | no |
 | `render.py` | build the substitution context; render one target | no |
-| `reload.py` | run a target's reload command | no |
+| `reload.py` | plan and run reload commands, classify the outcome, send the notification | only Neovim (`@nvim`: instances must be found first); everything else is registry data |
 | `__main__.py` | argument parsing, orchestration, exit codes | no |
 | `targets.toml` + `templates/` | everything app-specific | yes |
 
@@ -160,7 +160,7 @@ Proposed `CLAUDE.md` content (short): pointer to `theme/SPEC.md`; rendered files
 - `ContrastRule`: `foreground`, `background`, `minimum`, `required: bool`.
 - `SeparationRule`: `first`, `second`, `minimum_delta_e`, `required: bool`.
 - `Finding`: `rule`, `measured`, `severity: Literal["fail", "advisory"]`, `suggestion: HexColour | None`.
-- `Target`: `name`, `template: Path`, `output: Path`, `environment: Literal["arch", "shared", "windows"]`, `reload: list[str] | None`, `manual_install: str | None`.
+- `Target`: `name`, `template: Path`, `output: Path`, `environment: Literal["arch", "shared", "windows"]`, `reload: list[str] | None`, `reload_absent_exit_codes`, `reload_absent_stderr` (how the reload command says the app is not running), `manual_install: str | None`.
 
 Rules live in `palette.toml` under `[validation]`, so thresholds are data and sit next to the colours they constrain.
 
@@ -189,7 +189,8 @@ Templates use a `string.Template` subclass with `delimiter = "@@"`, so placehold
 template     = "waybar-theme.css"
 output       = "waybar/.config/waybar/theme.css"
 environment  = "arch"
-reload       = ["pkill", "-USR2", "waybar"]
+reload       = ["pkill", "-USR2", "-x", "waybar"]
+reload_absent_exit_codes = [1]
 ```
 
 ### CLI
@@ -198,14 +199,18 @@ reload       = ["pkill", "-USR2", "waybar"]
 python -m theme validate
 python -m theme list
 python -m theme render [--target NAME] [--environment arch|shared|windows]
-                       [--dry-run | --check] [--output-root DIR] [--reload] [--allow-failures]
+                       [--dry-run | --check] [--output-root DIR] [--reload] [--notify]
+                       [--allow-failures]
+python -m theme reload [--target NAME] [--dry-run] [--notify]
 ```
 
 - `render` validates first and writes nothing on a failed required rule unless `--allow-failures`.
 - `--dry-run` prints a unified diff (`difflib`) against the current outputs.
 - `--output-root DIR` writes the same tree under `DIR`, because a render into the repo is live here.
-- `--reload` runs reload commands only for targets whose output changed.
-- Exit codes: 0 ok, 1 validation failure, 2 usage.
+- `--reload` runs reload commands only for targets whose output changed; with `--dry-run` it lists them. It is refused with `--check` and with a non-default `--output-root`.
+- `reload` runs the reload commands without rendering: all of them, or one target's.
+- `--notify` also sends the outcome as a desktop notification (the keybind passes it).
+- Exit codes: 0 ok, 1 validation failure, stale output or failed reload, 2 usage.
 - Rendering is deterministic: no timestamps, registry and context iterated in sorted order, so a second render of an unchanged palette changes nothing (R1-9).
 
 **Stale-output check (adopted by the Architect, round 2; Arch only).** `render --check` writes nothing and exits 1 if any output on disk differs from what the palette renders, naming the stale targets. It is built in M2 and is part of the full check in `CLAUDE.md`. It is not run on WSL, which never renders. Consequence: a hand edit to a generated file fails the full check, which is intended.
@@ -562,12 +567,13 @@ Built only after the interim has settled the role mapping. Not part of the miles
 | App | Reload | Status |
 |---|---|---|
 | niri | automatic on config change; fallback `niri msg action load-config-file` | **[U]** that included files are watched |
-| Waybar | `pkill -USR2 waybar` | **[V]** `man 5 waybar`: `on-sigusr2` defaults to reload |
+| Waybar | `pkill -USR2 -x waybar`, once for both rendered files | **[V]** `man 5 waybar`: `on-sigusr2` defaults to reload |
 | mako | `makoctl reload` | **[V]** per reviewer (`makoctl reload` exists) |
-| Ghostty | `pkill -USR2 -x ghostty` | The signal is handled: the Architect sent `kill -USR2` to a throwaway instance and the window survived and worked normally. **[U]** that it actually reloads the config rather than being ignored (the man page documents only the `reload_config` action). The Architect verifies in M7: change a colour, send the signal, look. If it does not reload, the registry entry goes back to none and the `reload_config` keybind is the documented path |
-| tmux | `tmux source-file ~/.tmux.conf`, skipped when no server is running | **[U]**; standard tmux command |
-| Neovim | per socket in `$XDG_RUNTIME_DIR/nvim.*`: `nvim --server S --remote-send '<Cmd>ThemeReload<CR>'` | **[U]** |
-| bat, delta | `bat cache --build` | writes outside the repo |
+| Ghostty | `pkill -USR2 -x ghostty` | **[V]** by the Architect (2026-12-12): the signal makes Ghostty show its "reloaded configuration" popup, so it goes through the config reload. **[U]**: a visible colour change, since no colour had changed in that test; it is the one check left for the first real render |
+| tmux | `tmux source-file ~/.tmux.conf`; `~` is expanded by `reload.py`; "no server running" on stderr counts as not running | **[V]** by the reviewer on a private tmux 3.8 server: tmux does not expand `~` in arguments |
+| Neovim | per socket in `$XDG_RUNTIME_DIR/nvim.*`: `nvim --server S --remote-expr "execute('ThemeReload')"` | command form **[V]** by the reviewer on a headless nvim 0.12.7; **[U]**: the socket names on this host (the runtime directory is not readable from either sandbox) |
+| bat | `bat cache --build` | writes `~/.cache/bat`; run by the user through the keybind |
+| delta | none: read on the next call | |
 | fuzzel, fzf, Starship | none: read on next launch or prompt | |
 | Yazi | restart | |
 | tuigreet, Limine | manual sudo install, see `system-arch/INSTALL.md` | |
@@ -575,10 +581,12 @@ Built only after the interim has settled the role mapping. Not part of the miles
 Keybind (`Mod+Shift+T` is not bound in the current `config.kdl` **[V]**; `spawn-sh` is available **[V]**):
 
 ```kdl
-Mod+Shift+T hotkey-overlay-title="Theme: render + reload" { spawn-sh "cd ~/dotfiles && python3 -m theme render --reload"; }
+Mod+Shift+T hotkey-overlay-title="Theme: render + reload" { spawn-sh "cd ~/dotfiles && python3 -B -m theme render --reload --notify"; }
 ```
 
-On a validation failure the command renders nothing and sends `notify-send` with the first finding.
+With `--notify`, a validation failure renders nothing and sends a critical notification with the first finding; otherwise one toast reports how many files were rendered and reloaded, and lists each reload that did not happen and each changed file that needs a manual install. Toasts replace one another.
+
+Each reload ends as one of four states: `reloaded`, `not running` (the app is not open: normal, not an error), `skipped` (the program is not installed, or a Neovim instance has no `:ThemeReload`) or `failed` (exit code 1). Every command has a 10 s limit.
 
 The implementer never runs `--reload`; the brief reserves reloading running apps for the user.
 
@@ -608,7 +616,7 @@ Still open, none blocking M0–M2:
 
 1. Secure Boot state and Limine config enrolment on this machine (`bootctl status`), needed before the Limine fragment is installed (M6 documents it; the Architect checks).
 2. The Windows Alacritty version, which decides the `import` form in `system-windows/INSTALL.md`. Both forms are documented, so this only matters at install time.
-3. Whether Ghostty's SIGUSR2 reloads the config (checked by the Architect in M7).
+3. Closed (2026-12-12): Ghostty's SIGUSR2 reloads the config. A visible colour change is still to be seen on the first real render.
 
 ## 7. Milestones
 
@@ -623,7 +631,7 @@ The implementer does not commit (user decision A/F; D10). After each milestone t
 | M4 | Neovim: `palette.lua`, catppuccin interim, lualine override, `ThemeReload` | headless `nvim` load |
 | M5 | Arch desktop: niri, Waybar (incl. the one-line `modules-left` change), mako, fuzzel | `niri validate` on a scratch copy |
 | M6 | `system-arch/`: Limine fragment, tuigreet theme, VT parameters, `INSTALL.md`; `system-windows/INSTALL.md` | format check against `CONFIG.md` |
-| M7 | `reload.py`, `--reload`, niri keybind | dry run only; reload is run by the user |
+| M7 | `reload.py`, `--reload`, `--notify`, the `reload` subcommand, niri keybind | dry run and an injected runner only; reload is run by the user |
 | M8 | (later, separate approval) hand-written Neovim colourscheme | |
 
 ## 8. Deviations from brief
@@ -645,7 +653,7 @@ The implementer does not commit (user decision A/F; D10). After each milestone t
 | D13 | targets as listed | adds an Alacritty colour file for the WSL host in `system-windows/`, outside Stow | user decision E: the WSL terminal needs the same ANSI palette |
 | D14 | Arch-only packages "not stowed on WSL" (mechanism open) | `packages/{shared,arch,wsl}.txt` and a registry test | user decision E |
 | D15 | Waybar workspaces: three states | adds `.active` (the visible workspace on that monitor's bar) = `visited` underline; config change limited to one module name | user decisions B and C; consistent with niri's inactive focus ring |
-| D16 | Ghostty in "reload the affected apps" | closed in round 2: reload is `pkill -USR2 -x ghostty`, as the brief intends | the Architect's test showed the signal is handled; whether it reloads is checked in M7, with "none" as the fallback |
+| D16 | Ghostty in "reload the affected apps" | closed in round 2: reload is `pkill -USR2 -x ghostty`, as the brief intends | the Architect's test showed the signal is handled; confirmed in M7: the signal shows Ghostty's "reloaded configuration" popup |
 | D17 | delta themed | theme rendered as a named feature; `core.pager` not set in the tracked config | R1-8: delta is not installed on Arch and unknown on WSL |
 | D18 | targets as listed | adds tmux (shared); swaylock deferred | Architect decision; `.tmux.conf` hard-codes `brightgreen` for the active pane, which rule 1 assigns to `frontier` |
 | D19 | Starship listed as a colour target | the prompt layout changes too: flat, two lines, `$cmd_duration` shown, heart dropped | Architect decision, R2-5 |
@@ -897,6 +905,29 @@ Role assignments only; no palette value changed.
 - Audit, pinned: `@function.builtin.bash` (was `error` italic), `@variable.parameter.bash` (was `ok`), `@tag.attribute`, `@keyword.import.c`/`.cpp`, `@attribute.c_sharp` (were `warn`), `@markup.strong`, `@markup.italic` (were `error`).
 - Audit, left for a decision: `@label.yaml`, `@property.id.css`, `@property.class.css` (`warn`), `@markup.raw`, `@string.special.url.html` (`ok`), `@character.special.html` (`error`). `@comment.error`/`.warning` and `@markup.list.checked` use status colours for a status and stay.
 - Validation: `accent_primary` against `type` (35.2) and `function` (34.1) added; `visited` (26.0) was already checked.
+
+### Round 10 (M7 design review, 2026-12-12)
+
+Architect decisions, relayed and then confirmed by the Architect's own approval of the branch phase: D1 `--notify` is a separate flag; D2 a `reload` subcommand; D3 a success toast that replaces the previous one; D4 Ghostty shows its reload popup on SIGUSR2.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R10-1 (Medium): exit codes cannot tell "not running" from "failed" | Adapted | The reviewer's tmux and nvim observations are taken as reported (not repeated: the implementer does not start or signal apps). `pkill` exit 1 is from `pkill(1)` as cited; `man` is not readable here | The signatures are registry data, not code: `reload_absent_exit_codes` (pkill: 1) and `reload_absent_stderr` (tmux: "no server running", "error connecting to"). No separate liveness probe: the reload command's own answer is classified, which avoids a second process and a race. Neovim: `E247`/"connection refused" is a stale socket, `E492` an instance without the command, anything else a failure. `theme/tests/test_reload.py` covers each case with an injected runner |
+| Timeout on every reload command | Adopted | — | 10 s in `run_command`, which is the only place a process is started; a timeout is `failed` |
+| Validate `@` markers at load | Adopted | — | `load_targets` raises `ValueError` for an unknown marker or an empty command; tested |
+| Replace id or tag for the toast | Adopted, [U] | Not checkable here: `man 5 mako` is unreadable and no notification is sent from the sandbox | Every notification carries the hint `x-canonical-private-synchronous`. If mako stacks them anyway, the fallback is `notify-send -r` with a stored id |
+| `reload` shares checks and format with `render --reload` | Adopted | — | Both call `plan_reloads`, `run_reloads` and `format_reload_result` |
+| `flock` against two quick presses | Rejected | Read `run_render`: all targets are rendered before the first write and each write is whole-file | Two overlapping runs write identical bytes and send idempotent reloads; a lock file would be a write outside the repo on every render |
+| mako is D-Bus activated | Noted | Not tested | `makoctl reload` and `notify-send` may start mako rather than report "not running"; accepted, since the toast needs mako anyway |
+| Record the Ghostty result | Adopted | — | Section 5, D16 and open question 3 |
+
+### M7 notes (implementer)
+
+- New: `theme/reload.py`, `theme/tests/test_reload.py`. Changed: `theme/__main__.py` (`--reload`, `--notify`, `reload`), `theme/render.py` and `theme/targets.toml` (reload metadata, the `@nvim` marker), `niri/.config/niri/config.kdl` (the keybind).
+- Deviations from section 5 as first written: Neovim uses `--remote-expr`, not `--remote-send` (independent of the editor's mode, and errors come back); `~` in reload arguments is expanded in Python; `--reload` is refused with a scratch `--output-root`; a render that changes a manually installed file prints a `manual` line and names it in the toast.
+- Section 2 said `reload.py` knows nothing about apps. It now knows Neovim's socket discovery and two of its error codes; the alternative was a shell pipeline in the registry.
+- Nothing was reloaded, signalled or notified by the implementer. Exercised: `render --reload --dry-run`, `reload --dry-run`, the two refusals, and the tests. The keybind line was checked with `niri validate` on a scratch copy before it went into the live config.
+- [U], for the Architect's first run: the Neovim socket names; that the toast replaces instead of stacking; that `bat cache --build` stays under the 10 s limit; that niri picks up the new bind without a restart; a visible colour change in Ghostty.
 
 ### Syntax revision (Architect feedback, 2026-12-09)
 

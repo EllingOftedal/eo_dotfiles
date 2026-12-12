@@ -3,6 +3,7 @@
 import argparse
 import difflib
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from theme.colour import HexColour
@@ -13,6 +14,18 @@ from theme.derive import (
     derive_grey_ramp,
 )
 from theme.palette import Palette, load_palette
+from theme.reload import (
+    ReloadResult,
+    ReloadStep,
+    Runner,
+    Urgency,
+    find_nvim_sockets,
+    format_reload_result,
+    plan_reloads,
+    run_command,
+    run_reloads,
+    send_notification,
+)
 from theme.render import (
     REPOSITORY_ROOT,
     Target,
@@ -106,6 +119,47 @@ def select_targets(*, target_name: str | None, environment: str | None) -> list[
     ]
 
 
+def print_planned_reloads(*, steps: list[ReloadStep]) -> None:
+    """Print what a reload would run, without running it."""
+    for step in steps:
+        print(f"would reload {step.label}  ({' '.join(step.command)})")
+
+
+def report_reloads(*, results: list[ReloadResult]) -> None:
+    """Print one line per reload result."""
+    for result in results:
+        print(format_reload_result(result=result))
+
+
+def notify_outcome(
+    *, headline: str, results: list[ReloadResult], manual_targets: list[str], runner: Runner
+) -> None:
+    """Send the toast for a finished render or reload.
+
+    What: the headline, then one line per reload that did not happen and per changed
+    file that needs a manual install.
+    How: low urgency and a short lifetime when everything went through; normal urgency
+    and a longer one when a reload failed.
+    Why: the keybind's only output is this toast, so it has to say what needs attention
+    and nothing more.
+    """
+    lines = [
+        f"{result.label}: {result.status} ({result.detail})"
+        for result in results
+        if result.status != "reloaded"
+    ]
+    lines += [f"{name}: install by hand" for name in manual_targets]
+    failed = any(result.status == "failed" for result in results)
+    urgency: Urgency = "normal" if failed else "low"
+    send_notification(
+        summary=headline,
+        body="\n".join(lines),
+        urgency=urgency,
+        expire_milliseconds=8000 if failed else 3000,
+        runner=runner,
+    )
+
+
 def run_render(
     *,
     target_name: str | None,
@@ -114,20 +168,39 @@ def run_render(
     dry_run: bool,
     check: bool,
     allow_failures: bool,
+    reload: bool = False,
+    notify: bool = False,
+    runner: Runner = run_command,
+    socket_finder: Callable[[], list[Path]] = find_nvim_sockets,
 ) -> int:
     """Render the selected targets.
 
     What: writes each target's output under `output_root`, or with `dry_run` prints the
-    diff, or with `check` only reports which outputs are stale. Returns the exit code:
-    0 on success, 1 when validation blocks rendering or `check` finds a stale output.
+    diff, or with `check` only reports which outputs are stale. With `reload` the apps
+    of the targets that changed are reloaded afterwards (with `dry_run`: listed only).
+    With `notify` the outcome is also sent as a desktop notification. Returns the exit
+    code: 0 on success, 1 when validation blocks rendering, `check` finds a stale
+    output or a reload fails.
     How: the palette is validated first; a required failure stops everything unless
     `allow_failures` is set. Files are rewritten only when their content changes.
+    `runner` and `socket_finder` are the only way out to other processes.
     Why: outputs are committed and, on Arch, live as soon as they are written, so the
     command must be able to show or verify a change without making it.
     """
     palette = load_palette()
     if not report_validation(palette=palette, show_all=False) and not allow_failures:
         print("not rendering: fix the failed rules or pass --allow-failures")
+        if notify:
+            first_failure = next(
+                result for result in validate_palette(palette=palette) if result.blocks_rendering
+            )
+            send_notification(
+                summary="Theme: not rendered",
+                body=format_result(result=first_failure),
+                urgency="critical",
+                expire_milliseconds=0,
+                runner=runner,
+            )
         return 1
     targets = select_targets(target_name=target_name, environment=environment)
     if not targets:
@@ -141,6 +214,7 @@ def run_render(
         (target, render_target(target=target, context=context)) for target in targets
     ]
     stale_targets: list[str] = []
+    changed_targets: list[Target] = []
     for target, rendered in rendered_targets:
         output_path = output_root / target.output
         current = output_path.read_text(encoding="utf-8") if output_path.exists() else None
@@ -148,6 +222,7 @@ def run_render(
             print(f"unchanged  {target.output}")
             continue
         stale_targets.append(target.name)
+        changed_targets.append(target)
         if check:
             print(f"stale      {target.output}")
         elif dry_run:
@@ -163,18 +238,84 @@ def run_render(
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(rendered, encoding="utf-8", newline="\n")
             print(f"wrote      {target.output}")
-    if check and stale_targets:
-        print(f"stale outputs: {', '.join(stale_targets)}; run `python -m theme render`")
+    if check:
+        if stale_targets:
+            print(f"stale outputs: {', '.join(stale_targets)}; run `python -m theme render`")
+            return 1
+        return 0
+    steps = plan_reloads(targets=changed_targets) if reload else []
+    if dry_run:
+        print_planned_reloads(steps=steps)
+        return 0
+    manual_targets = [
+        target.name for target in changed_targets if target.manual_install is not None
+    ]
+    for target in changed_targets:
+        if target.manual_install is not None:
+            print(f"manual     {target.name}: {target.manual_install}")
+    results = run_reloads(steps=steps, runner=runner, socket_finder=socket_finder)
+    report_reloads(results=results)
+    if notify:
+        headline = (
+            f"Theme: {len(changed_targets)} rendered" if changed_targets else "Theme: no change"
+        )
+        if reload and changed_targets:
+            reloaded = sum(result.status == "reloaded" for result in results)
+            headline += f", {reloaded} reloaded"
+        notify_outcome(
+            headline=headline, results=results, manual_targets=manual_targets, runner=runner
+        )
+    return 1 if any(result.status == "failed" for result in results) else 0
+
+
+def run_reload(
+    *,
+    target_name: str | None,
+    dry_run: bool,
+    notify: bool,
+    runner: Runner = run_command,
+    socket_finder: Callable[[], list[Path]] = find_nvim_sockets,
+) -> int:
+    """Reload apps without rendering.
+
+    What: runs the reload of one target, or of every target that has one; with
+    `dry_run` only lists them. Returns 0, or 1 when a reload fails or the named target
+    has nothing to reload.
+    How: the same planning, execution and report lines as `render --reload`.
+    Why: `render --reload` only reloads what changed, so an app that was closed during
+    the render, or an edit that is not a render output, needs a way to reload anyway.
+    """
+    targets = [
+        target
+        for target in select_targets(target_name=target_name, environment=None)
+        if target.reload is not None
+    ]
+    if not targets:
+        print("no target with a reload command matches")
         return 1
-    return 0
+    steps = plan_reloads(targets=targets)
+    if dry_run:
+        print_planned_reloads(steps=steps)
+        return 0
+    results = run_reloads(steps=steps, runner=runner, socket_finder=socket_finder)
+    report_reloads(results=results)
+    if notify:
+        reloaded = sum(result.status == "reloaded" for result in results)
+        notify_outcome(
+            headline=f"Theme: {reloaded} reloaded",
+            results=results,
+            manual_targets=[],
+            runner=runner,
+        )
+    return 1 if any(result.status == "failed" for result in results) else 0
 
 
 def main() -> int:
     """Run the theme command line.
 
     What: parses the arguments, runs the chosen command and returns its exit code
-    (0 success, 1 validation failure or stale output; argparse exits with 2 on usage
-    errors).
+    (0 success, 1 validation failure, stale output or failed reload; argparse exits
+    with 2 on usage errors).
     How: one subcommand per action, each delegating to the palette, validation and
     rendering modules.
     Why: a single entry point lets the niri keybind, the check commands and manual use
@@ -208,20 +349,59 @@ def main() -> int:
     render_parser.add_argument(
         "--allow-failures", action="store_true", help="render even if a required rule fails"
     )
+    render_parser.add_argument(
+        "--reload",
+        action="store_true",
+        help="reload the apps whose output changed (with --dry-run: list them)",
+    )
+    notify_help = "also report the outcome as a desktop notification"
+    render_parser.add_argument("--notify", action="store_true", help=notify_help)
+
+    reload_parser = subcommands.add_parser("reload", help="reload apps without rendering")
+    reload_parser.add_argument("--target", help="reload only this target's app")
+    reload_parser.add_argument(
+        "--dry-run", action="store_true", help="list the reloads, run nothing"
+    )
+    reload_parser.add_argument("--notify", action="store_true", help=notify_help)
 
     arguments = parser.parse_args()
     if arguments.command == "validate":
         return run_validate(show_all=arguments.show_all)
     if arguments.command == "list":
         return run_list()
-    return run_render(
-        target_name=arguments.target,
-        environment=arguments.environment,
-        output_root=arguments.output_root,
-        dry_run=arguments.dry_run,
-        check=arguments.check,
-        allow_failures=arguments.allow_failures,
-    )
+    if arguments.command == "render":
+        if arguments.reload and arguments.check:
+            parser.error("--reload cannot be combined with --check")
+        if arguments.reload and arguments.output_root.resolve() != REPOSITORY_ROOT.resolve():
+            parser.error(
+                "--reload needs the default --output-root: apps do not read a scratch tree"
+            )
+    try:
+        if arguments.command == "reload":
+            return run_reload(
+                target_name=arguments.target, dry_run=arguments.dry_run, notify=arguments.notify
+            )
+        return run_render(
+            target_name=arguments.target,
+            environment=arguments.environment,
+            output_root=arguments.output_root,
+            dry_run=arguments.dry_run,
+            check=arguments.check,
+            allow_failures=arguments.allow_failures,
+            reload=arguments.reload,
+            notify=arguments.notify,
+        )
+    except Exception as error:
+        # Under the keybind a traceback goes nowhere; say that something broke, then fail
+        # as usual.
+        if arguments.notify:
+            send_notification(
+                summary="Theme: command crashed",
+                body=f"{type(error).__name__}: {error}",
+                urgency="critical",
+                expire_milliseconds=0,
+            )
+        raise
 
 
 if __name__ == "__main__":

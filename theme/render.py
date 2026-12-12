@@ -17,6 +17,11 @@ TEMPLATES_DIRECTORY = THEME_DIRECTORY / "templates"
 
 type Environment = Literal["arch", "shared", "windows"]
 
+# A `reload` whose first word starts with "@" is not a program: it names a reload that
+# `theme.reload` implements itself. Unknown markers are rejected when the registry loads.
+NVIM_RELOAD_MARKER = "@nvim"
+RELOAD_MARKERS: frozenset[str] = frozenset({NVIM_RELOAD_MARKER})
+
 
 class ThemeTemplate(string.Template):
     """A `string.Template` whose placeholders are written `@@{role}`.
@@ -37,6 +42,8 @@ class TargetEntry(TypedDict):
     output: str
     environment: Environment
     reload: NotRequired[list[str]]
+    reload_absent_exit_codes: NotRequired[list[int]]
+    reload_absent_stderr: NotRequired[list[str]]
     manual_install: NotRequired[str]
 
 
@@ -46,8 +53,10 @@ class Target:
 
     What: a registry entry with paths resolved relative to the templates directory
     (`template`) and to the output root (`output`).
-    How: `reload` is the command that makes a running app pick the file up;
-    `manual_install` marks files that are copied by hand outside Stow.
+    How: `reload` is the command that makes a running app pick the file up, and the
+    `reload_absent_*` fields are how that command says the app is not running (exit
+    codes, fragments of stderr); `manual_install` marks files that are copied by hand
+    outside Stow.
     Why: everything app-specific about rendering is data, so adding an app means adding
     a template and a registry entry, not code.
     """
@@ -57,11 +66,25 @@ class Target:
     output: Path
     environment: Environment
     reload: list[str] | None
+    reload_absent_exit_codes: tuple[int, ...]
+    reload_absent_stderr: tuple[str, ...]
     manual_install: str | None
 
 
+def _checked_reload(*, name: str, reload: list[str] | None) -> list[str] | None:
+    """Return the reload command, rejecting an empty one or an unknown `@` marker."""
+    if reload is None:
+        return None
+    if not reload:
+        raise ValueError(f"target {name}: reload is empty")
+    if reload[0].startswith("@") and reload[0] not in RELOAD_MARKERS:
+        known = ", ".join(sorted(RELOAD_MARKERS))
+        raise ValueError(f"target {name}: unknown reload marker {reload[0]} (known: {known})")
+    return reload
+
+
 def load_targets(*, registry_path: Path = DEFAULT_REGISTRY_PATH) -> list[Target]:
-    """Read the target registry, sorted by target name."""
+    """Read the target registry, sorted by target name; a malformed reload raises `ValueError`."""
     with registry_path.open("rb") as registry_file:
         registry: dict[str, TargetEntry] = tomllib.load(registry_file)
     return [
@@ -70,7 +93,9 @@ def load_targets(*, registry_path: Path = DEFAULT_REGISTRY_PATH) -> list[Target]
             template=TEMPLATES_DIRECTORY / entry["template"],
             output=Path(entry["output"]),
             environment=entry["environment"],
-            reload=entry.get("reload"),
+            reload=_checked_reload(name=name, reload=entry.get("reload")),
+            reload_absent_exit_codes=tuple(entry.get("reload_absent_exit_codes", ())),
+            reload_absent_stderr=tuple(entry.get("reload_absent_stderr", ())),
             manual_install=entry.get("manual_install"),
         )
         for name, entry in sorted(registry.items())
