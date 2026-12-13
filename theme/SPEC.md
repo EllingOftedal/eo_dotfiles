@@ -49,7 +49,7 @@ Per-app meaning of `visited`:
 - Waybar: occupied workspaces (text); the visible workspace on a monitor's bar (underline).
 - Yazi: the row in the parent pane that leads to the current directory.
 
-**GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now".
+**GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now". Surfaces follow the base roles: window and content `bg`, bars `bg_alt`, sidebars, cards, popovers and dialogs `surface`, text `fg`. Destructive and error are `error`, warning is `warn`, success is `ok`, each with `bg` as the text on the filled colour.
 
 ### Status
 

@@ -69,6 +69,9 @@ contrast = [
     { foreground = "fg_dim",   background = "bg_alt",    minimum = 4.5 },
     { foreground = "bg",       background = "info",      minimum = 4.5, adjust = "background" },
     { foreground = "bg",       background = "warn",      minimum = 4.5, adjust = "background" },
+    # GTK: text on a filled destructive or success button.
+    { foreground = "bg",       background = "error",     minimum = 4.5, adjust = "background" },
+    { foreground = "bg",       background = "ok",        minimum = 4.5, adjust = "background" },
     # Every syntax role is readable on the background and on the cursorline.
     { foreground = "syntax_keyword", background = "bg", minimum = 4.5 },
     { foreground = "syntax_keyword", background = "surface", minimum = 4.5 },

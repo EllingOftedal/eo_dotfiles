@@ -976,6 +976,17 @@ Decisions (Architect): accent is `route` with `bg` on it, `accent_primary` as th
 - Portal: `/usr/share/xdg-desktop-portal/niri-portals.conf` has `default=gnome;gtk;` and no FileChooser line, so the GNOME backend is first choice. [U]: an override under `~/.config/xdg-desktop-portal` (unreadable from the sandbox), and whether Firefox uses the portal picker.
 - Step 2 (the full mapping and the `bg` on `error`/`ok` rules) waits for the Architect's result and a new go-ahead.
 
+### GTK4 / libadwaita target, step 2 (Architect go-ahead, 2026-12-13)
+
+Step 1 result (Architect, on screen): dark mode works; switch, focus ring, text field and the suggested button are `route`; the Firefox file dialog is identical to Files with a `route` "Select" button, so Firefox uses the portal; `~/.config/xdg-desktop-portal` is empty, so the GNOME backend from `niri-portals.conf` applies. The named-colour approach works.
+
+- Full mapping as in the brief, 36 names. Each was checked against the `@define-color` list in the stylesheet built into `/usr/lib/libadwaita-1.so.0` (1.10.0); none is missing. The file is not parse-checked: GTK's parser is not usable from the sandbox, and the file uses only the `@define-color` form proven in step 1.
+- New required contrast rules: `bg` on `error` 5.09 and `bg` on `ok` 10.48 (minimum 4.5). `bg` on `route` (10.93) and on `warn` (11.29) already existed. 102 rules, 0 failed.
+- Additions beyond the brief, because leaving them out keeps stock Adwaita greys on screen: `headerbar_backdrop_color` (`bg_alt`: the bar keeps its colour when the window loses focus), `sidebar_backdrop_color`, `secondary_sidebar_*` and `thumbnail_*` (`surface`/`fg`), and `accent_color` (`route`).
+- Limit of "`*_color` takes the role": libadwaita 1.10 does not read the named `error_color`, `warning_color`, `success_color`, `destructive_color` or `accent_color` for its own widgets. It computes the CSS variables from the filled colour, `--error-color: oklab(from var(--error-bg-color) max(l, 0.85) a b)` in dark mode, so status-coloured text is the role raised to at least OKLab lightness 0.85, same hue. The names are still set for apps that use them directly.
+- Grey selection in the Files grid: Nautilus's own design, not a missed colour. Its stylesheet (in `/usr/bin/nautilus`) sets `--accent-bg-color: #959595` on `.nautilus-list-view listview`, `.nautilus-grid-view gridview` and `.nautilus-network-view listview`, and libadwaita does the same for `filechooser gridview`. No rule is added, as instructed. The grey is the one off-palette colour left; overriding it would take one selector rule per view class.
+- [U]: the whole mapping on screen; opaque `surface` cards (upstream uses translucent white); the unfocused header bar.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.
