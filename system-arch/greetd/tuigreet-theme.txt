@@ -1,0 +1,6 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/tuigreet-theme.txt
+# The last line is the value of tuigreet's TUIGREET_THEME environment variable.
+# Install: system-arch/INSTALL.md
+# Names are VT palette slots; their colours come from vt-palette.txt.
+container=black;border=green;text=white;input=white;prompt=cyan;time=darkgray;action=darkgray;button=yellow

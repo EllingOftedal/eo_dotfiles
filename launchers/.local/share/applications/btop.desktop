@@ -1,0 +1,11 @@
+# Opens in its own Ghostty window with app ID dev.btop, so the bar can show a
+# distinct icon for it. Overrides the system entry of the same name, if there is one.
+[Desktop Entry]
+Type=Application
+Name=btop++
+Comment=Resource monitor
+Icon=btop
+Exec=ghostty --class=dev.btop -e btop
+Terminal=false
+StartupWMClass=dev.btop
+Categories=System;Monitor;

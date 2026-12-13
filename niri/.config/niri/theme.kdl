@@ -1,0 +1,32 @@
+// Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+// Template: theme/templates/niri-theme.kdl
+// Included at the end of config.kdl, so these values override the ones written there.
+
+layout {
+    // Workspace background, visible in gaps and behind transparent windows.
+    background-color "#0b1210"
+
+    // The focused window on the focused monitor is "active now": frontier.
+    // On every other monitor the ring marks the window focus returns to: visited.
+    // Windows without the ring are unframed (the border stays off in config.kdl).
+    focus-ring {
+        active-color "#ff8a2a"
+        inactive-color "#2f7f70"
+        urgent-color "#e0574f"
+    }
+
+    // Where a dragged window will land: a committed choice in the making.
+    insert-hint {
+        color "#3fd8e080"
+    }
+
+    tab-indicator {
+        active-color "#ff8a2a"
+        inactive-color "#2f7f70"
+        urgent-color "#e0574f"
+    }
+}
+
+overview {
+    backdrop-color "#070c0a"
+}

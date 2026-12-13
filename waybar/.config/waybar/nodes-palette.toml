@@ -1,0 +1,11 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/waybar-nodes-palette.toml
+# Role colours for scripts/niri_nodes.py (the workspace nodes in the bar).
+[colours]
+frontier = "#ff8a2a"
+route = "#3fd8e0"
+visited = "#2f7f70"
+line = "#22352e"
+fg_dim = "#8fa69c"
+fg_muted = "#5a7068"
+error = "#e0574f"

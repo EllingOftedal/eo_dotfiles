@@ -1,0 +1,12 @@
+# Opens in its own Ghostty window with app ID dev.yazi, so the bar can show a
+# distinct icon for it. Overrides the system entry of the same name, if there is one.
+[Desktop Entry]
+Type=Application
+Name=Yazi File Manager
+Comment=Terminal file manager
+Icon=yazi
+Exec=ghostty --class=dev.yazi -e yazi %f
+Terminal=false
+StartupWMClass=dev.yazi
+Categories=System;FileManager;
+MimeType=inode/directory

@@ -1,0 +1,47 @@
+{"WorkspacesChanged": {"workspaces": [{"id": 2, "idx": 2, "name": null, "output": "eDP-1", "is_urgent": false, "is_active": false, "is_focused": false, "active_window_id": 15}, {"id": 1, "idx": 1, "name": null, "output": "eDP-1", "is_urgent": false, "is_active": true, "is_focused": true, "active_window_id": 9}, {"id": 3, "idx": 3, "name": null, "output": "eDP-1", "is_urgent": false, "is_active": false, "is_focused": false, "active_window_id": 12}, {"id": 4, "idx": 4, "name": null, "output": "eDP-1", "is_urgent": false, "is_active": false, "is_focused": false, "active_window_id": null}]}}
+{"WindowsChanged": {"windows": [{"id": 10, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 3, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [1, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2897, "nanos": 559242615}}, {"id": 12, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 3, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [3, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2948, "nanos": 295384561}}, {"id": 14, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 3, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [5, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2898, "nanos": 440163048}}, {"id": 5, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 2, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [2, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2944, "nanos": 533215558}}, {"id": 11, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 3, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [2, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2897, "nanos": 868028550}}, {"id": 15, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 2, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [3, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2945, "nanos": 641943320}}, {"id": 9, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 1, "is_focused": true, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [4, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2984, "nanos": 224031394}}, {"id": 4, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 2, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [1, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 1473, "nanos": 520775816}}, {"id": 16, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 2, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [4, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2903, "nanos": 680405584}}, {"id": 8, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 1, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [3, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2968, "nanos": 478417498}}, {"id": 13, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 3, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [4, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2898, "nanos": 333225339}}, {"id": 7, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 1, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [1, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2887, "nanos": 53237388}}, {"id": 3, "title": null, "app_id": "firefox", "pid": null, "workspace_id": 1, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [5, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2237, "nanos": 463094960}}, {"id": 2, "title": null, "app_id": "com.mitchellh.ghostty", "pid": null, "workspace_id": 1, "is_focused": false, "is_floating": false, "is_urgent": false, "layout": {"pos_in_scrolling_layout": [2, 1], "tile_size": [839.3333333333334, 911.3333333333334], "window_size": [839, 911], "tile_pos_in_workspace_view": null, "window_offset_in_tile": [0.0, 0.0]}, "focus_timestamp": {"secs": 2190, "nanos": 147987658}}]}}
+{"KeyboardLayoutsChanged": {"keyboard_layouts": {"names": ["Norwegian (no dead keys)"], "current_idx": 0}}}
+{"OverviewOpenedOrClosed": {"is_open": false}}
+{"ConfigLoaded": {"failed": false}}
+{"CastsChanged": {"casts": []}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 8}}
+{"WindowFocusChanged": {"id": 8}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 9}}
+{"WindowFocusChanged": {"id": 9}}
+{"WindowFocusTimestampChanged": {"id": 9, "focus_timestamp": {"secs": 2990, "nanos": 497201646}}}
+{"WorkspaceActivated": {"id": 2, "focused": true}}
+{"WindowFocusChanged": {"id": 15}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 16}}
+{"WindowFocusChanged": {"id": 16}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 15}}
+{"WindowFocusChanged": {"id": 15}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 5}}
+{"WindowFocusChanged": {"id": 5}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 2, "active_window_id": 4}}
+{"WindowFocusChanged": {"id": 4}}
+{"WindowFocusTimestampChanged": {"id": 4, "focus_timestamp": {"secs": 2994, "nanos": 526321636}}}
+{"WorkspaceActivated": {"id": 3, "focused": true}}
+{"WindowFocusChanged": {"id": 12}}
+{"WindowFocusTimestampChanged": {"id": 12, "focus_timestamp": {"secs": 2997, "nanos": 509837466}}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 3, "active_window_id": 11}}
+{"WindowFocusChanged": {"id": 11}}
+{"WindowFocusTimestampChanged": {"id": 11, "focus_timestamp": {"secs": 2998, "nanos": 542166143}}}
+{"WorkspaceActivated": {"id": 1, "focused": true}}
+{"WindowFocusChanged": {"id": 9}}
+{"WindowFocusTimestampChanged": {"id": 9, "focus_timestamp": {"secs": 2999, "nanos": 306892094}}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 3}}
+{"WindowFocusChanged": {"id": 3}}
+{"WindowFocusTimestampChanged": {"id": 3, "focus_timestamp": {"secs": 3000, "nanos": 214946499}}}
+{"WorkspaceActivated": {"id": 3, "focused": true}}
+{"WindowFocusChanged": {"id": 11}}
+{"WindowFocusTimestampChanged": {"id": 11, "focus_timestamp": {"secs": 3001, "nanos": 626741692}}}
+{"WorkspaceActivated": {"id": 1, "focused": true}}
+{"WindowFocusChanged": {"id": 3}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 9}}
+{"WindowFocusChanged": {"id": 9}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 8}}
+{"WindowFocusChanged": {"id": 8}}
+{"WindowFocusTimestampChanged": {"id": 8, "focus_timestamp": {"secs": 3003, "nanos": 560819130}}}
+{"WorkspaceActiveWindowChanged": {"workspace_id": 1, "active_window_id": 9}}
+{"WindowFocusChanged": {"id": 9}}
+{"WindowFocusTimestampChanged": {"id": 9, "focus_timestamp": {"secs": 3004, "nanos": 328229143}}}

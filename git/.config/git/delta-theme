@@ -1,0 +1,21 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/delta-theme
+# Defines a delta feature only. To use it, set in the untracked local.gitconfig:
+#   [core]  pager = delta
+#   [delta] features = directorate-sodium
+[delta "directorate-sodium"]
+	dark = true
+	syntax-theme = directorate-sodium
+	minus-style = syntax "#30201b"
+	minus-emph-style = syntax "#512b25"
+	plus-style = syntax "#242f22"
+	plus-emph-style = syntax "#3a4d33"
+	file-style = "#5fd3a6" bold
+	file-decoration-style = "#22352e" ul
+	hunk-header-style = "#5a7068"
+	hunk-header-decoration-style = "#22352e" box
+	line-numbers-zero-style = "#5a7068"
+	line-numbers-minus-style = "#e0574f"
+	line-numbers-plus-style = "#9ccf7a"
+	line-numbers-left-style = "#22352e"
+	line-numbers-right-style = "#22352e"

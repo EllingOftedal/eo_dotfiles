@@ -1,0 +1,67 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/starship.toml
+# Layout: location and git on line 1, duration and time at the right edge, input on line 2.
+# Nothing here uses frontier: a printed prompt is not "active now"; the cursor is.
+
+format = """
+$directory$git_branch$git_status$nodejs$rust$fill$cmd_duration$time
+$character"""
+
+palette = "directorate"
+
+[palettes.directorate]
+accent_primary = "@@{accent_primary}"
+route = "@@{route}"
+ok = "@@{ok}"
+warn = "@@{warn}"
+error = "@@{error}"
+fg_dim = "@@{fg_dim}"
+fg_muted = "@@{fg_muted}"
+line = "@@{line}"
+
+[directory]
+style = "bold accent_primary"
+format = "[$path]($style) "
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = ""
+style = "fg_dim"
+format = "[$symbol $branch]($style) "
+only_attached = true
+
+[git_status]
+style = "fg_dim"
+format = '([$all_status$ahead_behind]($style))'
+staged = '[+$count ](route)'
+modified = '[!$count ](warn)'
+untracked = '[?$count ](fg_muted)'
+conflicted = '[=$count ](error)'
+
+[nodejs]
+style = "fg_muted"
+format = "[$symbol($version )]($style)"
+
+[rust]
+style = "fg_muted"
+format = "[$symbol($version )]($style)"
+
+[fill]
+symbol = "·"
+style = "line"
+
+[cmd_duration]
+min_time = 1000
+style = "fg_muted"
+format = " [took $duration]($style)"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "fg_muted"
+format = " [$time]($style)"
+
+[character]
+success_symbol = "[❯](bold route)"
+error_symbol = "[❯](bold error)"

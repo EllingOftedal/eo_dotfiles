@@ -1,0 +1,19 @@
+/* Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit. */
+/* Template: theme/templates/waybar-theme.css. Imported by style.css, which holds the layout. */
+@define-color bg @@{bg};
+@define-color bg_alt @@{bg_alt};
+@define-color surface @@{surface};
+@define-color line @@{line};
+@define-color selection @@{selection};
+@define-color fg @@{fg};
+@define-color fg_dim @@{fg_dim};
+@define-color fg_muted @@{fg_muted};
+@define-color accent_primary @@{accent_primary};
+@define-color accent_secondary @@{accent_secondary};
+@define-color frontier @@{frontier};
+@define-color route @@{route};
+@define-color visited @@{visited};
+@define-color ok @@{ok};
+@define-color warn @@{warn};
+@define-color error @@{error};
+@define-color info @@{info};

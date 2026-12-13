@@ -1,0 +1,33 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/alacritty.toml
+[colors.primary]
+background = "@@{bg}"
+foreground = "@@{fg}"
+
+[colors.cursor]
+cursor = "@@{frontier}"
+text = "@@{bg}"
+
+[colors.selection]
+background = "@@{selection}"
+text = "@@{fg}"
+
+[colors.normal]
+black = "@@{ansi_0}"
+red = "@@{ansi_1}"
+green = "@@{ansi_2}"
+yellow = "@@{ansi_3}"
+blue = "@@{ansi_4}"
+magenta = "@@{ansi_5}"
+cyan = "@@{ansi_6}"
+white = "@@{ansi_7}"
+
+[colors.bright]
+black = "@@{ansi_8}"
+red = "@@{ansi_9}"
+green = "@@{ansi_10}"
+yellow = "@@{ansi_11}"
+blue = "@@{ansi_12}"
+magenta = "@@{ansi_13}"
+cyan = "@@{ansi_14}"
+white = "@@{ansi_15}"

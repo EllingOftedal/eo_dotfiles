@@ -1,35 +1,67 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/starship.toml
+# Layout: location and git on line 1, duration and time at the right edge, input on line 2.
+# Nothing here uses frontier: a printed prompt is not "active now"; the cursor is.
+
 format = """
-[](#9A348E)$directory[](fg:#9A348E bg:#DA627D)$git_branch$git_status[](fg:#DA627D bg:#86BBD8)$nodejs$rust[](fg:#86BBD8 bg:#33658A)$time[ ](fg:#33658A)
-$character
-"""
+$directory$git_branch$git_status$nodejs$rust$fill$cmd_duration$time
+$character"""
+
+palette = "directorate"
+
+[palettes.directorate]
+accent_primary = "#5fd3a6"
+route = "#3fd8e0"
+ok = "#9ccf7a"
+warn = "#e8c547"
+error = "#e0574f"
+fg_dim = "#8fa69c"
+fg_muted = "#5a7068"
+line = "#22352e"
 
 [directory]
-style = "bg:#9A348E fg:#ffffff"
-format = "[ $path ]($style)"
+style = "bold accent_primary"
+format = "[$path]($style) "
 truncation_length = 3
 truncate_to_repo = true
 
 [git_branch]
 symbol = ""
-style = "bg:#DA627D fg:#ffffff"
-format = "[ $symbol $branch ]($style)"
+style = "fg_dim"
+format = "[$symbol $branch]($style) "
 only_attached = true
 
 [git_status]
-style = "bg:#DA627D fg:#ffffff"
-format = '[$all_status$ahead_behind ]($style)'
+style = "fg_dim"
+format = '([$all_status$ahead_behind]($style))'
+staged = '[+$count ](route)'
+modified = '[!$count ](warn)'
+untracked = '[?$count ](fg_muted)'
+conflicted = '[=$count ](error)'
+
+[nodejs]
+style = "fg_muted"
+format = "[$symbol($version )]($style)"
+
+[rust]
+style = "fg_muted"
+format = "[$symbol($version )]($style)"
+
+[fill]
+symbol = "·"
+style = "line"
+
+[cmd_duration]
+min_time = 1000
+style = "fg_muted"
+format = " [took $duration]($style)"
 
 [time]
 disabled = false
 time_format = "%H:%M"
-style = "bg:#33658A fg:#ffffff"
-format = '[ ♥ $time ]($style)'
-
-[cmd_duration]
-min_time = 1000
-format = "took [$duration]($style)"
-style = "bold yellow"
+style = "fg_muted"
+format = " [$time]($style)"
 
 [character]
-success_symbol = "[❯](bold green)"
-error_symbol = "[❯](bold red)"
+success_symbol = "[❯](bold route)"
+error_symbol = "[❯](bold error)"

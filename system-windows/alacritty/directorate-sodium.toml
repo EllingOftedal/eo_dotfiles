@@ -1,0 +1,33 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/alacritty.toml
+[colors.primary]
+background = "#0b1210"
+foreground = "#c2d8cc"
+
+[colors.cursor]
+cursor = "#ff8a2a"
+text = "#0b1210"
+
+[colors.selection]
+background = "#1d3a30"
+text = "#c2d8cc"
+
+[colors.normal]
+black = "#13201b"
+red = "#e0574f"
+green = "#9ccf7a"
+yellow = "#e8c547"
+blue = "#72c4ff"
+magenta = "#cc9fda"
+cyan = "#3fd8e0"
+white = "#c2d8cc"
+
+[colors.bright]
+black = "#748b82"
+red = "#f96d62"
+green = "#b2e68f"
+yellow = "#ffdb5d"
+blue = "#8adaff"
+magenta = "#e3b5f1"
+cyan = "#5deff7"
+white = "#d8efe2"

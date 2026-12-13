@@ -1,0 +1,195 @@
+# SPEC: "Directorate terminal, sodium signal"
+
+The durable design rules for the theme. `theme/BRIEF.md` is the original task, `theme/PLAN.md` the implementation plan and review history. When they disagree with this file on a design rule, this file is current.
+
+## Concept
+
+A dystopian cartographic mapping agency ("the Directorate") whose terminals show pathfinding visuals (A*, Dijkstra). The base is calm CRT phosphor green. A single sodium-orange signal marks what is active.
+
+## Scope
+
+The renderer is an on-demand config generator: one palette (`theme/palette.toml`) rendered into per-app config files. It is not a live or continuous system. The niri keybind is an iteration tool.
+
+Colours are defined by semantic role, never by hue. Templates refer to roles only.
+
+## Roles
+
+### Base
+
+| Role | Meaning |
+|---|---|
+| `bg` | main background |
+| `bg_alt` | bars, statusline, greeter |
+| `surface` | panels, popups, cursorline |
+| `line` | hairlines, separators, inactive borders |
+| `selection` | visual mode, selected rows; `fg` must stay readable on it |
+| `grid` | near-invisible decorative contour or grid linework |
+| `fg` | primary text |
+| `fg_dim` | secondary text |
+| `fg_muted` | comments, placeholders, inactive labels |
+
+### Accent
+
+| Role | Meaning |
+|---|---|
+| `accent_primary` | identity: headers, prompt path, logos, keywords |
+| `accent_secondary` | sand: quiet secondary emphasis, strings |
+
+### Path: pathfinding states, one fixed meaning everywhere
+
+| Role | Meaning |
+|---|---|
+| `frontier` | ACTIVE NOW: focus ring, cursor, current match, mode indicator |
+| `route` | COMMITTED or CHOSEN: search matches, prompt symbol, staged, confirmations |
+| `visited` | SEEN, NOT ACTIVE: occupied workspaces, the place focus returns to |
+
+Per-app meaning of `visited`:
+
+- niri: the last-focused window on each inactive monitor (the inactive focus ring).
+- Waybar: occupied workspaces (text); the visible workspace on a monitor's bar (underline).
+- Yazi: the row in the parent pane that leads to the current directory.
+
+**GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now". Surfaces follow the base roles: window and content `bg`, bars `bg_alt`, sidebars, cards, popovers and dialogs `surface`, text `fg`. Destructive and error are `error`, warning is `warn`, success is `ok`, each with `bg` as the text on the filled colour.
+
+### Status
+
+`ok`, `warn`, `error`, `info`, `hint`. `warn` stays yellow-leaning so it is never confused with `frontier`.
+
+`warn` and `error` are for actual problems (battery low, network down, overheating). A chosen setting (power profile) or something merely absent (no music player running) is not a status and uses the neutral text roles.
+
+### Syntax
+
+In templates these are `syntax_keyword`, `syntax_function`, and so on.
+
+| Role | Used for | Style |
+|---|---|---|
+| `keyword` | keywords (same value as `accent_primary`). Builtin functions (`len`, `isinstance`, `require`) and decorators (`@dataclass`, `@property`) take `accent_primary` too | regular, never bold |
+| `function` | names of functions and methods you or a library define | bold on definitions, regular on calls |
+| `type` | class names and type usages | bold on class definitions, regular elsewhere |
+| `parameter` | parameters in definitions, annotated field declarations in a class body, keyword-argument names in calls | italic at the definition (signature, field declaration), regular at call sites |
+| `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
+| `string` | strings | regular |
+| `string_doc` | docstrings | regular |
+| `builtin_var` | names the language provides that are not called: `self`, `cls`, builtin types in annotations (`str`, `int`), builtin exceptions (`TypeError`, also in `raise TypeError(...)`), library globals (`vim` in Lua) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
+| `comment` | comments | italic |
+
+Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
+
+1. Definition names (`function`, `type`) are set apart by bold.
+2. Code roles (`fg`, `keyword`, `function`, `type`, `parameter`, `number`) stay at L* 70 or above.
+3. `string` is at least 5 L* below `fg`.
+4. `string_doc` and `builtin_var` are at least 7 L* below `string`.
+5. `comment` is at least 10 L* below those.
+
+**Emphasis marks definitions; usages are plain colour.** Functions and classes are bold where they are defined and regular where they are used. Parameters and fields are italic where they are defined and regular as keyword names at call sites. Apart from that, italic is used only for names the language provides (`builtin_var`) and for comments. Docstrings are upright: their colour alone makes them recede. Attribute access (`self.x`) stays `fg`.
+
+**Who a name belongs to.** Mint (`accent_primary`) is the language's vocabulary: keywords, builtin functions and decorators. Azure (`function`) is your functions. Apricot (`type`) is named types and classes. Grey italic (`builtin_var`) is language-provided types, globals and `self`/`cls`.
+
+A builtin type that is called (`str(...)`, `float(...)`) is a builtin function: mint, upright. The same name in an annotation is `builtin_var`. A decorator's arguments keep their own roles. Names you define stand out (bold definitions, full colour); of the names the language provides, the ones that act (vocabulary) are mint and the ones that only label recede.
+
+The same rule outside code: directories are the vocabulary of the file system. Directory names and icons are `accent_primary`, the project root is bold, files are `fg`, and a short list of special directories (`src`, `tests`, `docs`, `.github`) takes `type`. Titles and the status line's file name are `accent_primary`.
+
+And at the shell prompt: anything that will run (commands, builtins, aliases, functions, reserved words) is `accent_primary`; a command that does not exist is `error`; quoted text is `string`; options are `fg_dim`; an existing path is `fg`, underlined; comments are `fg_muted`. In listings (`ls`, eza, completion menus) directories are `accent_primary` bold, symlinks `route` (a link leads somewhere), broken symlinks `error`, executables `fg` bold (weight, not `ok`: `ok` means "succeeded"), and pipes, sockets and devices `fg_dim`. Nothing else carries a colour; eza's metadata columns are `fg_dim` and `fg_muted`.
+
+`function` must not sit below `string` (enforced with a 0.5 L* margin). Known limit: `string` (L* 75.5) is still lighter than `parameter` and `number` (L* 71 to 72); relative to those two, strings recede through low chroma, not lightness.
+
+## Design rules
+
+1. **`frontier` is reserved for what is active right now.** It is the only hot colour on screen. Never use it for decoration, identity or static syntax. A printed shell prompt has nothing "active now"; the terminal cursor carries `frontier`.
+   **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 16, and `frontier` at least twice the chroma of `type`.
+2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces are one node each: empty = a hollow node in `fg_muted`, occupied = a filled node in `visited`, the visible workspace = a ringed node, in `frontier` if it has focus and in `visited` if it is only visible on another monitor. Consecutive nodes are joined by a connector: `route` between two occupied workspaces, a `line` hairline when either is empty. All nodes have the same diameter and differ by fill. Every connector has the same length. The visible workspace is followed directly by one square per column of niri's scrolling layout: the focused column takes the node's colour, the others are `fg_dim`. At most eight columns are shown, centred on the focused one; a small `fg_muted` triangle marks the side where columns are hidden.
+3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
+4. **Syntax is restrained:** six hues (keyword green, function azure, type apricot, parameter mauve, number coral, string sand) plus neutrals. Diagnostics, search matches and the cursor must outrank syntax visually.
+5. **The ANSI palette must not contain `frontier`**, so CLI tools cannot dilute its meaning. Enforced: every ANSI slot must be at least ΔE 12 from `frontier`.
+6. **Neovim:** `CursorLineNr`, `CurSearch` and the statusline mode block use `frontier`. `Search` is `bg` text on `route`. `Visual` uses `selection`. Diff: added = `ok`, changed = `info`, removed = `error`. Git staged = `route`. Diagnostics use the status roles.
+
+## ANSI derivation
+
+| Slot | Source | Slot | Source |
+|---|---|---|---|
+| 0 | `surface` | 8 | Lab midpoint of `fg_muted` and `fg_dim` |
+| 1 | `error` | 9 | lighter `error` |
+| 2 | `ok` | 10 | lighter `ok` |
+| 3 | `warn` | 11 | lighter `warn` |
+| 4 | `syntax_function` (azure) | 12 | lighter azure |
+| 5 | `syntax_parameter` (mauve) | 13 | lighter mauve |
+| 6 | `route` | 14 | lighter `route` |
+| 7 | `fg` | 15 | lighter `fg` |
+
+Blue and magenta follow the syntax roles so each hue means the same in the terminal and the editor. `info` (indigo) is not in the ANSI palette.
+
+"Lighter" is CIE Lab lightness +8, clamped to 100. Slot 8 is not `fg_muted` itself because many CLI tools print real content in bright black.
+
+## Validation
+
+Rules are data in `palette.toml` under `[validation]`. A failed required rule blocks rendering. Failures are reported with a suggested nudged value; nothing is ever fixed automatically.
+
+### Contrast (WCAG 2 contrast ratio)
+
+| Foreground | Background | Minimum |
+|---|---|---|
+| `fg` | `bg` | 7 |
+| `fg_dim` | `bg` | 4.5 |
+| `fg_muted` | `bg` | 3 |
+| `fg_muted` | `surface` | 3 |
+| `fg` | `selection` | 4.5 |
+| `fg` | `surface` | 4.5 |
+| `fg_dim` | `surface` | 4.5 |
+| `fg_dim` | `bg_alt` | 4.5 |
+| `frontier` | `selection` | 4.5 |
+| `visited` | `surface` | 3 |
+| `bg` | `info` | 4.5 |
+| `bg` | `warn` | 4.5 |
+| `bg` | `route` | 4.5 |
+| `bg` | `frontier` | 4.5 |
+
+Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as low).
+
+### Separation (CIEDE2000, minimum ΔE 12)
+
+- `frontier`/`warn`, `accent_primary`/`route`, `accent_primary`/`ok`, `string`/`number`, `visited`/`accent_primary`, `ok`/`route`
+- `type`/`frontier` at ΔE 16 (rule 1 exception); `number`/`frontier`
+- `type` against `warn`, `function`, `info`, `number`
+- `function` against `info`, `route`, `fg`
+- `accent_primary` against `type`, `function`: vocabulary sits next to your functions and named types
+- `accent_primary`/`fg` at ΔE 15: `fg` is tinted towards mint, and mint marks vocabulary inside body text
+- `number` against `error`, `string`
+- `parameter` against `string`, `error`
+- `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
+- `builtin_var` against `type`, `string`
+- every status × path pair (rule 3)
+- every ANSI slot against `frontier` (rule 5)
+
+Advisory only: `string`/`type`.
+
+### Contrast for syntax
+
+Every syntax role is at least 4.5:1 on `bg` and on `surface` (the cursorline); `comment` is at least 3:1.
+
+### Lightness and chroma
+
+The hierarchy under "Syntax" above is enforced as `lightness_floor` and `lightness_order` rules; the `type` exception as a `chroma_ratio` rule.
+
+### Maths constants
+
+- sRGB linearisation: `c / 12.92` when `c <= 0.04045`, otherwise `((c + 0.055) / 1.055) ** 2.4`.
+- Relative luminance: `0.2126 R + 0.7152 G + 0.0722 B` on linear channels.
+- Contrast ratio: `(L_lighter + 0.05) / (L_darker + 0.05)`.
+- Lab conversion uses the D65 white point (`0.95047, 1.0, 1.08883`).
+- CIEDE2000 with `kL = kC = kH = 1`, tested against the 34 Sharma, Wu and Dalal reference pairs.
+
+## Environments
+
+| Environment | What it covers |
+|---|---|
+| `shared` | Stow packages used on Arch and WSL (`packages/shared.txt`) |
+| `arch` | Stow packages for Arch only (`packages/arch.txt`), plus manual fragments in `system-arch/` |
+| `windows` | files for the WSL host, outside Stow (`system-windows/`) |
+
+Rendering happens on Arch only. Outputs are committed and reach WSL through git. Shared templates use only long-standing options of each tool; WSL tool versions are recorded here only if something breaks there.
+
+## Generated files
+
+- Rendered files start with a "generated, do not edit" header and are changed only through their template or the palette.
+- Rendering is deterministic: no timestamps, stable ordering.
+- On Arch, a render into a folded Stow package is live immediately.

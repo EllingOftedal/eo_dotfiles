@@ -1,0 +1,62 @@
+/* Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+ * Template: theme/templates/gtk4.css
+ * Read by every GTK4 app at start, after its theme. libadwaita 1.10 derives its CSS
+ * variables from these named colours (`--window-bg-color: @window_bg_color`), so
+ * redefining a name here recolours the widgets that use it. Every name below exists in
+ * the stylesheet built into libadwaita 1.10.0.
+ *
+ * Not set, on purpose: separators and dim labels (libadwaita derives them from the text
+ * colour by opacity), the shade colours (translucent black), and the standalone status
+ * colours' CSS variables, which libadwaita computes from the matching *_bg_color. */
+
+/* --- Surfaces ---------------------------------------------------------------------- */
+/* bg: the window and the content area. */
+@define-color window_bg_color @@{bg};
+@define-color window_fg_color @@{fg};
+@define-color view_bg_color @@{bg};
+@define-color view_fg_color @@{fg};
+
+/* bg_alt: bars. The unfocused state keeps the colour; niri's focus ring shows focus. */
+@define-color headerbar_bg_color @@{bg_alt};
+@define-color headerbar_fg_color @@{fg};
+@define-color headerbar_backdrop_color @@{bg_alt};
+
+/* surface: panels and popups. */
+@define-color sidebar_bg_color @@{surface};
+@define-color sidebar_fg_color @@{fg};
+@define-color sidebar_backdrop_color @@{surface};
+@define-color secondary_sidebar_bg_color @@{surface};
+@define-color secondary_sidebar_fg_color @@{fg};
+@define-color secondary_sidebar_backdrop_color @@{surface};
+@define-color card_bg_color @@{surface};
+@define-color card_fg_color @@{fg};
+@define-color popover_bg_color @@{surface};
+@define-color popover_fg_color @@{fg};
+@define-color dialog_bg_color @@{surface};
+@define-color dialog_fg_color @@{fg};
+@define-color thumbnail_bg_color @@{surface};
+@define-color thumbnail_fg_color @@{fg};
+
+/* --- Accent ------------------------------------------------------------------------ */
+/* route: GTK's accent marks what is chosen or switched on (selected files, switches,
+ * checkboxes, suggested buttons, links). Focus rings follow it. */
+@define-color accent_bg_color @@{route};
+@define-color accent_color @@{route};
+/* bg: text and icons on a filled accent. */
+@define-color accent_fg_color @@{bg};
+
+/* --- Status ------------------------------------------------------------------------ */
+/* *_bg_color: a filled button or banner. *_color: status-coloured text on a surface.
+ * *_fg_color: text on the filled colour. */
+@define-color destructive_bg_color @@{error};
+@define-color destructive_color @@{error};
+@define-color destructive_fg_color @@{bg};
+@define-color error_bg_color @@{error};
+@define-color error_color @@{error};
+@define-color error_fg_color @@{bg};
+@define-color warning_bg_color @@{warn};
+@define-color warning_color @@{warn};
+@define-color warning_fg_color @@{bg};
+@define-color success_bg_color @@{ok};
+@define-color success_color @@{ok};
+@define-color success_fg_color @@{bg};

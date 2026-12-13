@@ -1,0 +1,38 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/dircolors
+# Read by `dircolors -b`, which turns it into LS_COLORS (see ~/.zsh-theme.zsh).
+#
+# Every file kind is listed. A kind left out would keep the built-in colour of GNU ls
+# (black on green for /tmp, a red background for setuid files, ...). "0" means: no colour
+# of its own, so ls falls through to the plain kind (DIR for the directory variants, EXEC
+# or FILE for the file variants).
+# There are no TERM lines, so this applies to every terminal. Colours are 24-bit.
+
+RESET 0
+NORMAL 0
+FILE 0
+
+# accent_primary, bold: directories.
+DIR 01;38;2;95;211;166
+STICKY_OTHER_WRITABLE 0
+OTHER_WRITABLE 0
+STICKY 0
+
+# route: a symlink points somewhere. error: its target is gone.
+LINK 38;2;63;216;224
+ORPHAN 38;2;224;87;79
+MISSING 38;2;224;87;79
+
+# fg, bold: executables. Weight, not hue: `ok` is a status and means "succeeded".
+EXEC 01;38;2;194;216;204
+SETUID 0
+SETGID 0
+CAPABILITY 0
+MULTIHARDLINK 0
+
+# fg_dim: pipes, sockets and devices recede.
+FIFO 38;2;143;166;156
+SOCK 38;2;143;166;156
+DOOR 38;2;143;166;156
+BLK 38;2;143;166;156
+CHR 38;2;143;166;156
