@@ -10,8 +10,8 @@ return function(p)
     TelescopePromptNormal = { link = "TelescopeNormal" },
     TelescopePromptPrefix = { fg = r.accent_secondary },
     TelescopeResultsNormal = { link = "TelescopeNormal" },
-    TelescopeSelection = { fg = r.accent_secondary, bg = r.surface, bold = true },
-    TelescopeSelectionCaret = { fg = r.accent_secondary, bg = r.surface },
+    TelescopeSelection = { fg = r.fg, bg = r.selection },
+    TelescopeSelectionCaret = { fg = r.accent_secondary, bg = r.selection },
     TelescopeTitle = { link = "FloatTitle" },
   }
 end

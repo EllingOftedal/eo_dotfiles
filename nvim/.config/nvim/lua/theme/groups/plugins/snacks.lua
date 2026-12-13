@@ -50,6 +50,7 @@ return function(p)
     SnacksPickerDirectory = { fg = r.accent_primary },
     SnacksPickerInput = { link = "NormalFloat" },
     SnacksPickerInputBorder = { link = "SnacksPickerBorder" },
+    SnacksPickerListCursorLine = { link = "Visual" },
     SnacksPickerMatch = { fg = r.route },
     SnacksPickerPrompt = { fg = r.accent_secondary },
     SnacksPickerSelected = { fg = r.fg, bg = r.surface, bold = true },

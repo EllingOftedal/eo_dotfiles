@@ -79,7 +79,7 @@ return function(p)
     ["@markup.heading.markdown"] = { bold = true },
     ["@markup.italic"] = { fg = r.fg, italic = true },
     ["@markup.link"] = { fg = r.accent_primary },
-    ["@markup.link.label"] = { fg = r.accent_primary },
+    ["@markup.link.label"] = { fg = r.route, underline = true },
     ["@markup.link.label.html"] = { fg = r.fg },
     ["@markup.link.url"] = { fg = r.route, underline = true },
     ["@markup.list"] = { fg = r.fg_dim },

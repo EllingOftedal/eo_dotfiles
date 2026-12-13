@@ -138,7 +138,9 @@ Rules are data in `palette.toml` under `[validation]`. A failed required rule bl
 | `fg` | `surface` | 4.5 |
 | `fg_dim` | `surface` | 4.5 |
 | `fg_dim` | `bg_alt` | 4.5 |
+| `fg_muted` | `bg_alt` | 3 |
 | `frontier` | `selection` | 4.5 |
+| `route` | `selection` | 4.5 |
 | `visited` | `surface` | 3 |
 | `bg` | `info` | 4.5 |
 | `bg` | `warn` | 4.5 |
@@ -155,10 +157,11 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 - `function` against `info`, `route`, `fg`
 - `accent_primary` against `type`, `function`: vocabulary sits next to your functions and named types
 - `accent_primary`/`fg` at ΔE 15: `fg` is tinted towards mint, and mint marks vocabulary inside body text
-- `number` against `error`, `string`
+- `number` against `error`, `string`, `string_doc`
 - `parameter` against `string`, `error`
 - `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
 - `builtin_var` against `type`, `string`
+- `selection`/`surface` at ΔE 8: two backgrounds, a selected row on the cursorline
 - every status × path pair (rule 3)
 - every ANSI slot against `frontier` (rule 5)
 

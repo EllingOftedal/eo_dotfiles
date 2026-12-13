@@ -32,7 +32,7 @@ PALETTE_ENTRY = re.compile(r'^    (\w+) = "(#[0-9a-f]{6})",$')
 
 # Design rule 1: frontier is only for what is active right now. The cursors, the current
 # search match, the current line's number, and the item Neogit is acting on. Neovim links
-# MCursor (an extra cursor) to Cursor by default.
+# MCursor (an extra cursor) to CurSearch by default.
 FRONTIER_GROUPS = frozenset(
     {
         "CurSearch",
