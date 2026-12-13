@@ -6,7 +6,13 @@ from pathlib import Path
 
 from theme.__main__ import derive_colours, run_render, validate_palette
 from theme.colour import contrast_ratio, delta_e_between
-from theme.derive import derive_ansi_colours, derive_diff_tints, derive_grey_ramp
+from theme.derive import (
+    DIAGNOSTIC_STATUS_ROLES,
+    derive_ansi_colours,
+    derive_diagnostic_tints,
+    derive_diff_tints,
+    derive_grey_ramp,
+)
 from theme.palette import load_palette
 from theme.render import (
     REPOSITORY_ROOT,
@@ -57,6 +63,16 @@ class DerivationTests(unittest.TestCase):
         for tint_name, tint in tints.items():
             with self.subTest(tint=tint_name):
                 self.assertGreaterEqual(contrast_ratio(first=roles["fg"], second=tint), 4.5)
+
+    def test_status_text_stays_readable_on_its_diagnostic_tint(self) -> None:
+        """Each status colour keeps at least 4.5:1 on the tint derived from it."""
+        roles = load_palette().roles
+        tints = derive_diagnostic_tints(roles=roles)
+        self.assertEqual(len(tints), len(DIAGNOSTIC_STATUS_ROLES))
+        for status_role in DIAGNOSTIC_STATUS_ROLES:
+            with self.subTest(status=status_role):
+                tint = tints[f"diagnostic_{status_role}"]
+                self.assertGreaterEqual(contrast_ratio(first=roles[status_role], second=tint), 4.5)
 
 
 class TemplateTests(unittest.TestCase):

@@ -1057,3 +1057,32 @@ The Architect had to run `:CatppuccinCompile` after every start. A before/after 
 - Also found: catppuccin defines `@constructor.python` itself, which outranks `@constructor`; it is now pinned to `type`. It is the only Python-specific group defined.
 - Leftover cache directories to delete by hand: `~/.cache/nvim/catppuccin-directorate-*`.
 
+
+### Round 13 (M8 design review, 2026-12-13) and M8 stage A notes
+
+M8 replaces the catppuccin interim with a hand-written colourscheme, in five steps: discussion; stage A, an exact copy; stage B, the corrections; switching the default; removing catppuccin. Architect decisions were relayed by the reviewer and confirmed by the Architect's own approval of the branch phase. This entry covers stage A. The stage B corrections list is in the Round 13 messages and is recorded here when stage B is done.
+
+Finding that shaped the method: the compiled catppuccin file (`~/.cache/nvim/catppuccin/mocha`) is LuaJIT bytecode and runs under `nvim --clean --headless`. It sets 1061 groups; 243 are the pins of `M.highlights()`, 818 are catppuccin's own. The interim can therefore be dumped and compared inside the sandbox.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R13-1: no existing Neovim file changes before the default switches | Adopted | `autocmds.lua:28` sets the terminal colours on any `ColorScheme` event; `colors/` is found on the runtime path | Stage A adds files under `colors/` and `lua/theme/` only. `palette.lua` changes by rendering (one new table, `diagnostic`). Until the switch, `:ThemeReload` still loads catppuccin |
+| R13-3: set every plugin group, no lookup in lazy.nvim | Adopted | — | `lua/theme/scheme.lua` requires a fixed list of modules; nothing reads `lazy.core.config`. Files exist for the 14 plugins in `lazy-lock.json` that the interim colours directly |
+| R13-4: compare with links followed and without; ignore cterm | Adopted | Run in the sandbox, see below | The editor dump script for the Architect is in the scratch directory; it prints group counts per prefix so a missing `lualine*` or `BufferLine*` shows |
+| R13-5: the test leaves no files | Adopted | The stray `nvim.log` in the repo root came from the implementer's first headless runs (working directory was the repo) | `theme/tests/test_nvim_scheme.py` points `NVIM_LOG_FILE` and the four XDG directories at a temporary directory, runs `nvim --clean -n -i NONE`, and is skipped without Neovim |
+| R13-6: `:ThemeReload` chooses its path from `M.colorscheme` | Deferred | — | The step that switches the default |
+| Stage A exception: 19 groups with blended colours take stage B values | Adopted | The 19 are the only groups whose colour is not a palette value, among the groups carried | `MatchParen`, `QuickFixLine`: `selection`. `GitSigns*Inline`: `diff.*_strong`. `LspInlayHint`: no background. `NoiceFormatProgressDone` `line`, `...Todo` `surface`. `RenderMarkdownH*Bg`: `surface`. `DiagnosticVirtualText*`: per-status tints |
+| Per-status diagnostic tints, derived like the diff tints | Adopted | Read `theme/derive.py`; `render --dry-run` shows `palette.lua` as the only output that changes | `derive_diagnostic_tints` (`bg` mixed 10 % towards each status role in Lab). catppuccin mixed 9.5 % in sRGB, and took `info` and `ok` from grey; against its values the new `error` tint is ΔE 0.8 and `warn` 3.0 |
+| Special family takes `number` | Adopted for stage B | Measured `number` against `string` 27.26, `string_doc` 27.63, `fg` 37.38; no fallback needed | `@variable.parameter.builtin`, `NvimStringSpecial` and `NvimRegister` are not set by catppuccin: they reach `Special` through Neovim's default links |
+| Keyword sub-groups | Reported, no change | Resolved every `@keyword*` group in the dump | All are `keyword` except `@keyword.conditional.ternary` (`fg_dim`, through `Operator`) and `@keyword.directive`, `@keyword.directive.define` (`parameter`, through `PreProc`) |
+
+Stage A result:
+
+- New: `nvim/.config/nvim/colors/directorate.lua`, `lua/theme/scheme.lua`, `lua/theme/groups/` (`editor`, `syntax`, `treesitter`, `lsp`, `diagnostics`, and `plugins/` with `blink`, `diffview`, `flash`, `gitsigns`, `grug_far`, `mason`, `mini_icons`, `neogit`, `noice`, `render_markdown`, `snacks`, `telescope`, `trouble`, `which_key`), `theme/tests/test_nvim_scheme.py`. Changed: `theme/derive.py`, `theme/__main__.py`, `theme/templates/nvim-palette.lua`, `theme/tests/test_render.py`, and the rendered `palette.lua`.
+- 687 groups are carried. The group tables were produced from the dump by a scratch script, not typed: pinned groups take the role named in `M.highlights()` (read through a stand-in palette), the others the role whose value they hold. For all 243 pins the value in the compiled file equals the pinned role's value.
+- Not carried, 374 groups: 314 of plugins that are not installed (nvim-cmp, neo-tree, navic, aerial, fzf-lua, notify, neotest, dashboard, alpha, leap, illuminate, indent-blankline, headlines, treesitter-context, and mini modules other than mini.icons), and 60 names from before Neovim 0.10 (`@text.*`, `@field`, `@parameter`, `@method`, `@namespace`, `@symbol`, `LspDiagnostics*` and similar).
+- Sandbox comparison, clean headless Neovim, all 874 groups that exist after loading `directorate`: with links followed, 19 groups differ, exactly the exception above; without links followed, no further difference.
+- Stage A still reads three greys that are not roles (`mantle`, `overlay1`, `overlay2`) from the `catppuccin` table of `palette.lua`, and keeps what catppuccin merged into pinned groups (bold on `Visual` and `PmenuSel`, italic on diagnostics). Both end in stage B.
+- The test's `frontier` allow-list: `CursorLineNr`, `Cursor`, `CurSearch`, `IncSearch`, `NeogitActiveItem`.
+- [U], for the Architect: `:colorscheme directorate` in the real editor (plugin default groups, lualine, bufferline, on-screen captures); the editor dump script has not been run by the implementer, since the plugins are unreadable from the sandbox. Whether any installed plugin still links to one of the 60 dropped old names shows in that dump.
+- Known differences between apps, recorded here and not in SPEC (Architect decision): Markdown quotes are `fg_dim` in Neovim and `accent_secondary` in the tmTheme; escapes are `number` in Neovim and `fg` in zsh; paths in code are `fg` without the shell's underline. These take effect in stage B.
