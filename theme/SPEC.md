@@ -22,11 +22,13 @@ Colours are defined by semantic role, never by hue. Templates refer to roles onl
 | `bg_alt` | bars, statusline, greeter |
 | `surface` | panels, popups, cursorline |
 | `line` | hairlines, separators, inactive borders |
-| `selection` | visual mode, selected rows; `fg` must stay readable on it |
+| `selection` | visual mode, selected rows, matched pairs (the bracket that matches the one under the cursor); `fg` must stay readable on it |
 | `grid` | near-invisible decorative contour or grid linework |
 | `fg` | primary text |
 | `fg_dim` | secondary text |
 | `fg_muted` | comments, placeholders, inactive labels |
+
+Neovim's floating windows (pickers, documentation, key hints, prompts) use `bg_alt` with a `line` border; of the popups, only the completion menu is `surface`.
 
 ### Accent
 
@@ -67,7 +69,7 @@ In templates these are `syntax_keyword`, `syntax_function`, and so on.
 | `function` | names of functions and methods you or a library define | bold on definitions, regular on calls |
 | `type` | class names and type usages | bold on class definitions, regular elsewhere |
 | `parameter` | parameters in definitions, annotated field declarations in a class body, keyword-argument names in calls | italic at the definition (signature, field declaration), regular at call sites |
-| `number` | numbers and constants (`None`, `True`, ALL_CAPS) | regular |
+| `number` | numbers and constants (`None`, `True`, ALL_CAPS); escapes and special characters inside strings (`\n`, `\t`) | regular |
 | `string` | strings | regular |
 | `string_doc` | docstrings | regular |
 | `builtin_var` | names the language provides that are not called: `self`, `cls`, builtin types in annotations (`str`, `int`), builtin exceptions (`TypeError`, also in `raise TypeError(...)`), library globals (`vim` in Lua) | italic; never an alarming colour (`error`, `warn`). It shares its neutral value with `fg_dim` and `hint` |
@@ -87,7 +89,7 @@ Lightness hierarchy (CIELAB L*), so that separation does not rely on hue alone:
 
 A builtin type that is called (`str(...)`, `float(...)`) is a builtin function: mint, upright. The same name in an annotation is `builtin_var`. A decorator's arguments keep their own roles. Names you define stand out (bold definitions, full colour); of the names the language provides, the ones that act (vocabulary) are mint and the ones that only label recede.
 
-The same rule outside code: directories are the vocabulary of the file system. Directory names and icons are `accent_primary`, the project root is bold, files are `fg`, and a short list of special directories (`src`, `tests`, `docs`, `.github`) takes `type`. Titles and the status line's file name are `accent_primary`.
+The same rule outside code: directories are the vocabulary of the file system. Directory names and icons are `accent_primary`, the project root is bold, files are `fg`, and a short list of special directories (`src`, `tests`, `docs`, `.github`) takes `type`. File icons are `fg_dim` whatever the file type; directory icons are `accent_primary`, and those of the special directories `type`. Titles and the status line's file name are `accent_primary`.
 
 And at the shell prompt: anything that will run (commands, builtins, aliases, functions, reserved words) is `accent_primary`; a command that does not exist is `error`; quoted text is `string`; options are `fg_dim`; an existing path is `fg`, underlined; comments are `fg_muted`. In listings (`ls`, eza, completion menus) directories are `accent_primary` bold, symlinks `route` (a link leads somewhere), broken symlinks `error`, executables `fg` bold (weight, not `ok`: `ok` means "succeeded"), and pipes, sockets and devices `fg_dim`. Nothing else carries a colour; eza's metadata columns are `fg_dim` and `fg_muted`.
 
@@ -136,7 +138,9 @@ Rules are data in `palette.toml` under `[validation]`. A failed required rule bl
 | `fg` | `surface` | 4.5 |
 | `fg_dim` | `surface` | 4.5 |
 | `fg_dim` | `bg_alt` | 4.5 |
+| `fg_muted` | `bg_alt` | 3 |
 | `frontier` | `selection` | 4.5 |
+| `route` | `selection` | 4.5 |
 | `visited` | `surface` | 3 |
 | `bg` | `info` | 4.5 |
 | `bg` | `warn` | 4.5 |
@@ -153,10 +157,11 @@ Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as l
 - `function` against `info`, `route`, `fg`
 - `accent_primary` against `type`, `function`: vocabulary sits next to your functions and named types
 - `accent_primary`/`fg` at ΔE 15: `fg` is tinted towards mint, and mint marks vocabulary inside body text
-- `number` against `error`, `string`
+- `number` against `error`, `string`, `string_doc`
 - `parameter` against `string`, `error`
 - `parameter`/`number` at ΔE 20: keyword names sit directly next to constant values (`required=True`)
 - `builtin_var` against `type`, `string`
+- `selection`/`surface` at ΔE 8: two backgrounds, a selected row on the cursorline
 - every status × path pair (rule 3)
 - every ANSI slot against `frontier` (rule 5)
 

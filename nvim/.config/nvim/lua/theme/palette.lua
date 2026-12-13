@@ -66,6 +66,15 @@ return {
     removed_strong = "#512b25",
   },
 
+  -- Backgrounds of inline diagnostic text: bg mixed towards each status role.
+  diagnostic = {
+    error = "#211a17",
+    warn = "#212117",
+    info = "#191e23",
+    hint = "#191f1d",
+    ok = "#1a221a",
+  },
+
   -- catppuccin `color_overrides`. The grey ramp is interpolated from the roles.
   -- No slot is frontier: catppuccin spreads its hues over decoration, and frontier is
   -- reserved for what is active now. It is applied by name in lua/theme/init.lua.

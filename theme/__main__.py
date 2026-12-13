@@ -10,6 +10,7 @@ from theme.colour import HexColour
 from theme.derive import (
     DERIVATION_SOURCE_ROLES,
     derive_ansi_colours,
+    derive_diagnostic_tints,
     derive_diff_tints,
     derive_grey_ramp,
 )
@@ -58,6 +59,7 @@ def derive_colours(*, palette: Palette) -> dict[str, HexColour]:
         **derive_ansi_colours(roles=palette.roles),
         **derive_grey_ramp(roles=palette.roles),
         **derive_diff_tints(roles=palette.roles),
+        **derive_diagnostic_tints(roles=palette.roles),
     }
 
 

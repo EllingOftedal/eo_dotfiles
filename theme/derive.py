@@ -1,4 +1,4 @@
-"""Colours derived from the roles: terminal colours, a grey ramp and diff backgrounds.
+"""Colours derived from the roles: terminal colours, a grey ramp, diff and diagnostic tints.
 
 Derivation happens last and never feeds back into the palette.
 """
@@ -21,7 +21,19 @@ ANSI_NORMAL_SOURCE_ROLES: tuple[str, ...] = (
 
 # Roles consumed here, so they count as used even when no template names them directly.
 DERIVATION_SOURCE_ROLES: frozenset[str] = frozenset(
-    {*ANSI_NORMAL_SOURCE_ROLES, "bg", "bg_alt", "line", "fg_muted", "fg_dim", "ok", "info", "error"}
+    {
+        *ANSI_NORMAL_SOURCE_ROLES,
+        "bg",
+        "bg_alt",
+        "line",
+        "fg_muted",
+        "fg_dim",
+        "ok",
+        "warn",
+        "error",
+        "info",
+        "hint",
+    }
 )
 
 
@@ -95,3 +107,24 @@ def derive_diff_tints(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
             start=roles["bg"], end=roles[status_role], fraction=DIFF_STRONG_TINT_FRACTION
         )
     return tints
+
+
+DIAGNOSTIC_TINT_FRACTION = 0.10
+DIAGNOSTIC_STATUS_ROLES: tuple[str, ...] = ("error", "warn", "info", "hint", "ok")
+
+
+def derive_diagnostic_tints(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
+    """Derive the background of inline diagnostic text as `diagnostic_error`, and so on.
+
+    What: one faint background per status role (`error`, `warn`, `info`, `hint`, `ok`).
+    How: `bg` mixed towards the status colour in Lab by a fixed fraction, fainter than
+    the diff tints.
+    Why: an editor prints the diagnostic message beside the code in the status colour;
+    the tint sets that message apart from the code without adding a second hue.
+    """
+    return {
+        f"diagnostic_{status_role}": mix_in_lab(
+            start=roles["bg"], end=roles[status_role], fraction=DIAGNOSTIC_TINT_FRACTION
+        )
+        for status_role in DIAGNOSTIC_STATUS_ROLES
+    }

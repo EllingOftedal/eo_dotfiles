@@ -1057,3 +1057,212 @@ The Architect had to run `:CatppuccinCompile` after every start. A before/after 
 - Also found: catppuccin defines `@constructor.python` itself, which outranks `@constructor`; it is now pinned to `type`. It is the only Python-specific group defined.
 - Leftover cache directories to delete by hand: `~/.cache/nvim/catppuccin-directorate-*`.
 
+
+### Round 13 (M8 design review, 2026-12-13) and M8 stage A notes
+
+M8 replaces the catppuccin interim with a hand-written colourscheme, in five steps: discussion; stage A, an exact copy; stage B, the corrections; switching the default; removing catppuccin. Architect decisions were relayed by the reviewer and confirmed by the Architect's own approval of the branch phase. This entry covers stage A. The stage B corrections list is in the Round 13 messages and is recorded here when stage B is done.
+
+Finding that shaped the method: the compiled catppuccin file (`~/.cache/nvim/catppuccin/mocha`) is LuaJIT bytecode and runs under `nvim --clean --headless`. It sets 1061 groups; 243 are the pins of `M.highlights()`, 818 are catppuccin's own. The interim can therefore be dumped and compared inside the sandbox.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R13-1: no existing Neovim file changes before the default switches | Adopted | `autocmds.lua:28` sets the terminal colours on any `ColorScheme` event; `colors/` is found on the runtime path | Stage A adds files under `colors/` and `lua/theme/` only. `palette.lua` changes by rendering (one new table, `diagnostic`). Until the switch, `:ThemeReload` still loads catppuccin |
+| R13-3: set every plugin group, no lookup in lazy.nvim | Adopted | — | `lua/theme/scheme.lua` requires a fixed list of modules; nothing reads `lazy.core.config`. Files exist for the 14 plugins in `lazy-lock.json` that the interim colours directly |
+| R13-4: compare with links followed and without; ignore cterm | Adopted | Run in the sandbox, see below | The editor dump script for the Architect is in the scratch directory; it prints group counts per prefix so a missing `lualine*` or `BufferLine*` shows |
+| R13-5: the test leaves no files | Adopted | The stray `nvim.log` in the repo root came from the implementer's first headless runs (working directory was the repo) | `theme/tests/test_nvim_scheme.py` points `NVIM_LOG_FILE` and the four XDG directories at a temporary directory, runs `nvim --clean -n -i NONE`, and is skipped without Neovim |
+| R13-6: `:ThemeReload` chooses its path from `M.colorscheme` | Deferred | — | The step that switches the default |
+| Stage A exception: 19 groups with blended colours take stage B values | Adopted | The 19 are the only groups whose colour is not a palette value, among the groups carried | `MatchParen`, `QuickFixLine`: `selection`. `GitSigns*Inline`: `diff.*_strong`. `LspInlayHint`: no background. `NoiceFormatProgressDone` `line`, `...Todo` `surface`. `RenderMarkdownH*Bg`: `surface`. `DiagnosticVirtualText*`: per-status tints |
+| Per-status diagnostic tints, derived like the diff tints | Adopted | Read `theme/derive.py`; `render --dry-run` shows `palette.lua` as the only output that changes | `derive_diagnostic_tints` (`bg` mixed 10 % towards each status role in Lab). catppuccin mixed 9.5 % in sRGB, and took `info` and `ok` from grey; against its values the new `error` tint is ΔE 0.8 and `warn` 3.0 |
+| Special family takes `number` | Adopted for stage B | Measured `number` against `string` 27.26, `string_doc` 27.63, `fg` 37.38; no fallback needed | `@variable.parameter.builtin`, `NvimStringSpecial` and `NvimRegister` are not set by catppuccin: they reach `Special` through Neovim's default links |
+| Keyword sub-groups | Reported, no change | Resolved every `@keyword*` group in the dump | All are `keyword` except `@keyword.conditional.ternary` (`fg_dim`, through `Operator`) and `@keyword.directive`, `@keyword.directive.define` (`parameter`, through `PreProc`) |
+
+Stage A result:
+
+- New: `nvim/.config/nvim/colors/directorate.lua`, `lua/theme/scheme.lua`, `lua/theme/groups/` (`editor`, `syntax`, `treesitter`, `lsp`, `diagnostics`, and `plugins/` with `blink`, `diffview`, `flash`, `gitsigns`, `grug_far`, `mason`, `mini_icons`, `neogit`, `noice`, `render_markdown`, `snacks`, `telescope`, `trouble`, `which_key`), `theme/tests/test_nvim_scheme.py`. Changed: `theme/derive.py`, `theme/__main__.py`, `theme/templates/nvim-palette.lua`, `theme/tests/test_render.py`, and the rendered `palette.lua`.
+- 687 groups are carried. The group tables were produced from the dump by a scratch script, not typed: pinned groups take the role named in `M.highlights()` (read through a stand-in palette), the others the role whose value they hold. For all 243 pins the value in the compiled file equals the pinned role's value.
+- Not carried, 374 groups: 314 of plugins that are not installed (nvim-cmp, neo-tree, navic, aerial, fzf-lua, notify, neotest, dashboard, alpha, leap, illuminate, indent-blankline, headlines, treesitter-context, and mini modules other than mini.icons), and 60 names from before Neovim 0.10 (`@text.*`, `@field`, `@parameter`, `@method`, `@namespace`, `@symbol`, `LspDiagnostics*` and similar).
+- Sandbox comparison, clean headless Neovim, all 874 groups that exist after loading `directorate`: with links followed, 19 groups differ, exactly the exception above; without links followed, no further difference.
+- Stage A still reads three greys that are not roles (`mantle`, `overlay1`, `overlay2`) from the `catppuccin` table of `palette.lua`, and keeps what catppuccin merged into pinned groups (bold on `Visual` and `PmenuSel`, italic on diagnostics). Both end in stage B.
+- The test's `frontier` allow-list: `CursorLineNr`, `Cursor`, `CurSearch`, `IncSearch`, `NeogitActiveItem`.
+- [U], for the Architect: `:colorscheme directorate` in the real editor (plugin default groups, lualine, bufferline, on-screen captures); the editor dump script has not been run by the implementer, since the plugins are unreadable from the sandbox. Whether any installed plugin still links to one of the 60 dropped old names shows in that dump.
+- Known differences between apps, recorded here and not in SPEC (Architect decision): Markdown quotes are `fg_dim` in Neovim and `accent_secondary` in the tmTheme; escapes are `number` in Neovim and `fg` in zsh; paths in code are `fg` without the shell's underline; SPEC's shell rule (options `fg_dim`, an existing path underlined) describes the shell prompt, while in shell code every argument is `fg` and options are not dimmed (Round 16). These take effect in stage B.
+
+
+### Round 14 (M8 stage A review, 2026-12-13) and M8 stage B notes
+
+Round 14 approved stage A. The reviewer compared the Architect's editor dumps: 143 groups differed with links followed, of which 19 were the approved ones, 10 followed an approved group through a link, 14 were lualine groups that had only been renumbered, and 100 were leftovers of plugins that are not installed or of pre-0.10 names.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R14-1: the `frontier` test did not follow links | Adopted | Ran the changed test against stage A: it failed on two groups | The test now reads the colours Neovim itself resolves for every group. Found: `GrugFarResultsMatch` linked to `IncSearch`, so every match in the grug-far results carried `frontier`; it now links to `Search` (row R1). `MCursor` is linked to `CurSearch` by Neovim (corrected in Round 15; first recorded as `Cursor`) and is on the allow-list |
+| R14-2: the editor comparison mixed noise with real differences | Adopted | Ran the new script on the stage A editor dumps: 19 named, 10 through a link, 0 unexplained, lualine 121 against 121 | The scratch `compare.py` matches numbered `lualine_*` groups by order, reports groups that are absent or emptied separately and fails if one belongs to a plugin in `lazy-lock.json`, checks each corrected group against the value in the corrections list, and fails on any difference that is neither in the list nor linked to a group in it |
+| Palette-value test narrowed | Adopted | — | A group may only hold a value from the `roles`, `diff` and `diagnostic` tables; an ANSI colour or a catppuccin grey fails |
+| Pins | Recorded | Both names are in the pin list and in the dropped list | 241 of the 243 pins are carried; `@namespace` and `@namespace.builtin` are dropped as pre-0.10 names |
+
+Architect decisions for stage B (Round 14): `@keyword.conditional.ternary` stays on `Operator` (`fg_dim`); `@keyword.directive` and `@keyword.directive.define` become `keyword` through `PreProc`; the lualine components coloured from `Special` and `Debug` become `number`.
+
+Stage B result:
+
+- The colourscheme no longer reads the `catppuccin` table: `mantle` became `bg_alt` (`CursorColumn`: `surface`), `overlay2` `fg_dim`, `overlay1` `fg_muted`. 684 groups are set (687, less the six `rainbow*` groups, plus `@variable.parameter.builtin`, `DiagnosticUnnecessary` and `DiagnosticDeprecated`).
+- Sandbox comparison against the interim, clean headless Neovim: 258 groups differ with links followed; 183 are named in the corrections list (the 14 stage A groups that stage B did not touch again included), 75 follow one of those through a link, none is unexplained, and every listed group holds the listed value.
+- **Filetype icons lose their colour.** The nine `MiniIcons*` groups are `fg_dim`, so file icons in the bufferline, lualine, the picker and which-key are all `fg_dim`. Directory icons keep `accent_primary` and special directories `type` (through `ThemeDirectoryIcon` and `ThemeSpecialDirectory`).
+- lualine components that turn from `parameter` to `number`, because LazyVim colours them from `Special` or `Debug`: the project root directory name (section c, from `Special`), the count of pending plugin updates (section x, from `Special`), and the debugger status (section x, from `Debug`; shown only while nvim-dap runs, which is not installed). The key-sequence and macro-recording components read `Statement` and `Constant` and do not change.
+- Validator rules added (`theme/palette.toml`): `selection` against `surface` at least ΔE 8 (measured 9.39); `route` on `selection` at least 4.5 (7.12); `fg_muted` on `bg_alt` at least 3 (3.71); `number` against `string_doc` at least ΔE 12 (27.63). 106 rules, none failed.
+- SPEC edits, four: `selection` also marks matched pairs; Neovim floats use `bg_alt`; escapes and special characters are `number`; file icons are `fg_dim`. The rule tables in SPEC's validation section were not touched.
+- Test: the `frontier` allow-list is `CurSearch`, `Cursor`, `CursorIM`, `CursorLineNr`, `IncSearch`, `MCursor`, `NeogitActiveItem`, `TermCursor`, `lCursor`.
+
+Corrections, in the form the comparison script reads (row, definition by role, groups). Rows: A1 bold off the selection groups; A2 diagnostics upright; A6 `NeogitFilePath` upright; B1 to B3 the greys; C1 azure used as an interface accent; C2 links; C3 changed and info; C4 mauve on what is not a parameter; C5 `warn` where nothing is wrong; C6 `ok` where nothing succeeded; C8 cursors; C9 headings; C10 blink.cmp kinds; C11 mini.icons; C12 `healthSuccess`; D1 comment badges; D2 groups that linked to `Comment` without being comment text; S the Special family; Sx its exceptions; X1 `DiagnosticDeprecated`; R1 from R14-1.
+
+| Row | Definition | Groups |
+|---|---|---|
+| A1 | `fg=fg bg=selection` | `PmenuSel` |
+| A1 | `bg=selection` | `Visual`, `VisualNOS` |
+| A2 | `fg=error` | `DiagnosticError` |
+| A2 | `fg=hint` | `DiagnosticHint` |
+| A2 | `fg=info` | `DiagnosticInfo` |
+| A2 | `fg=ok` | `DiagnosticOk` |
+| A2 | `fg=error bg=diagnostic.error` | `DiagnosticVirtualTextError` |
+| A2 | `fg=hint bg=diagnostic.hint` | `DiagnosticVirtualTextHint` |
+| A2 | `fg=info bg=diagnostic.info` | `DiagnosticVirtualTextInfo` |
+| A2 | `fg=ok bg=diagnostic.ok` | `DiagnosticVirtualTextOk` |
+| A2 | `fg=warn bg=diagnostic.warn` | `DiagnosticVirtualTextWarn` |
+| A2 | `fg=warn` | `DiagnosticWarn` |
+| A6 | `fg=fg` | `NeogitFilePath` |
+| B1 | `bg=surface` | `CursorColumn` |
+| B1 | `fg=line bg=bg_alt` | `FloatBorder`, `PmenuBorder`, `StatusLineNC`, `BlinkCmpMenuBorder` |
+| B1 | `fg=accent_primary bg=bg_alt bold` | `FloatTitle` |
+| B1 | `fg=fg bg=bg_alt` | `NormalFloat`, `StatusLine`, `DiffviewNormal` |
+| B1 | `fg=fg_dim bg=bg_alt` | `PmenuKind` |
+| B1 | `bg=bg_alt` | `TabLineFill`, `RenderMarkdownCode` |
+| B2 | `fg=fg_dim` | `PreInsert`, `Delimiter`, `@punctuation.bracket`, `BlinkCmpLabel` |
+| B2 | `fg=bg bg=fg_dim` | `TermCursorNC` |
+| B3 | `fg=fg_muted` | `Conceal`, `Dimmed`, `@markup.list.unchecked` |
+| C1 | `fg=fg_dim bg=line` | `Folded` |
+| C1 | `fg=fg_dim` | `MoreMsg`, `Question`, `Label`, `qfFileName` |
+| C1 | `fg=fg_dim bg=surface bold` | `PmenuKindSel` |
+| C1 | `fg=accent_primary` | `diffFile`, `DiffviewFolderSign`, `DiffviewPrimary`, `NoiceConfirmBorder`, `RenderMarkdownTableHead`, `SnacksDashboardHeader`, `WhichKeyGroup` |
+| C1 | `fg=syntax_keyword` | `@tag`, `@tag.builtin`, `@type.tag.css` |
+| C1 | `fg=accent_primary bold` | `DiffviewFilePanelTitle`, `DiffviewFolderName` |
+| C1 | `fg=route bold` | `DiffviewReference` |
+| C1 | `fg=bg bg=accent_primary bold` | `MasonHeaderSecondary`, `MasonHighlightBlockBold` |
+| C1 | `fg=bg bg=accent_primary` | `MasonHighlightBlockSecondary` |
+| C1 | `fg=fg` | `SnacksDashboardDesc` |
+| C1 | `fg=route` | `SnacksPickerMatch`, `TelescopeMatching` |
+| C2 | `fg=route underline` | `markdownLinkText`, `@markup.link.url`, `@string.special.url`, `@string.special.url.html` |
+| C3 | `fg=info` | `diffChanged`, `NeogitNotificationInfo`, `SnacksNotifierBorderInfo`, `SnacksNotifierIconInfo`, `SnacksNotifierInfo` |
+| C3 | `fg=info italic` | `SnacksNotifierTitleInfo` |
+| C4 | `fg=syntax_keyword` | `PreProc` |
+| C4 | `fg=fg_dim` | `@markup.quote`, `DiffviewReflogSelector` |
+| C4 | `fg=syntax_string` | `@string.regex`, `@string.regexp` |
+| C4 | `fg=fg_dim bold` | `SnacksDashboardIcon` |
+| C4 | `fg=fg_dim bg=line` | `TroubleCount` |
+| C4 | `fg=fg` | `WhichKeyDesc` |
+| C5 | `fg=fg_dim` | `diffOldFile`, `qfLineNr`, `NoiceCmdlineIconSearch`, `NoiceCmdlinePopupBorderSearch` |
+| C5 | `fg=fg` | `@label.yaml` |
+| C5 | `fg=syntax_type` | `@property.class.css`, `@property.id.css` |
+| C5 | `fg=route` | `DiffviewFilePanelSelected` |
+| C5 | `fg=info` | `DiffviewStatusCopied`, `DiffviewStatusModified`, `DiffviewStatusRenamed`, `DiffviewStatusTypeChange` |
+| C5 | `fg=bg bg=fg_dim bold` | `MasonMutedBlockBold` |
+| C5 | `fg=fg_dim italic` | `SnacksDashboardFooter` |
+| C6 | `fg=accent_secondary` | `@markup.raw`, `DiffviewSecondary` |
+| C6 | `fg=bg bg=route bold` | `FlashLabel` |
+| C6 | `fg=accent_primary` | `MasonHighlight` |
+| C6 | `fg=bg bg=accent_primary` | `MasonHighlightBlock` |
+| C6 | `fg=fg` | `TroubleText` |
+| C8 | `fg=bg bg=frontier` | `CursorIM`, `TermCursor`, `lCursor` |
+| C9 | `fg=accent_primary bold` | `htmlH1`, `htmlH2`, `markdownHeadingDelimiter`, `@markup.heading`, `RenderMarkdownH1`, `RenderMarkdownH2`, `RenderMarkdownH3`, `RenderMarkdownH4`, `RenderMarkdownH5`, `RenderMarkdownH6` |
+| C9 | `link=Title` | `markdownH1`, `markdownH2`, `markdownH3`, `markdownH4`, `markdownH5`, `markdownH6` |
+| C9 | `absent` | `rainbow1`, `rainbow2`, `rainbow3`, `rainbow4`, `rainbow5`, `rainbow6` |
+| C9 | `link=@markup.heading` | `@markup.heading.1.markdown`, `@markup.heading.2.markdown`, `@markup.heading.3.markdown`, `@markup.heading.4.markdown`, `@markup.heading.5.markdown`, `@markup.heading.6.markdown` |
+| C10 | `fg=fg_dim` | `BlinkCmpKind`, `BlinkCmpKindColor`, `BlinkCmpKindEvent`, `BlinkCmpKindFile`, `BlinkCmpKindModule`, `BlinkCmpKindReference`, `BlinkCmpKindSnippet`, `BlinkCmpKindUnit` |
+| C10 | `fg=syntax_type` | `BlinkCmpKindClass`, `BlinkCmpKindConstructor`, `BlinkCmpKindEnum`, `BlinkCmpKindInterface`, `BlinkCmpKindStruct`, `BlinkCmpKindTypeParameter` |
+| C10 | `fg=syntax_number` | `BlinkCmpKindEnumMember` |
+| C10 | `fg=fg` | `BlinkCmpKindField`, `BlinkCmpKindProperty`, `BlinkCmpKindVariable` |
+| C10 | `fg=accent_primary` | `BlinkCmpKindFolder` |
+| C10 | `fg=syntax_string` | `BlinkCmpKindText` |
+| C11 | `fg=fg_dim` | `MiniIconsAzure`, `MiniIconsBlue`, `MiniIconsGreen`, `MiniIconsGrey`, `MiniIconsOrange`, `MiniIconsPurple`, `MiniIconsRed`, `MiniIconsYellow` |
+| C12 | `fg=ok` | `healthSuccess` |
+| D1 | `fg=bg bg=hint` | `@comment.hint` |
+| D1 | `fg=bg bg=info` | `@comment.note` |
+| D2 | `fg=fg_muted` | `DiagnosticUnnecessary`, `DiffviewDim1`, `DiffviewFilePanelPath`, `NeogitObjectId`, `NeogitRebaseDone`, `NeogitStash` |
+| S | `fg=syntax_number` | `Special`, `@character.special.html`, `@string.escape`, `@string.special.symbol`, `@string.special.symbol.ruby` |
+| Sx | `fg=fg_dim` | `@punctuation.special` |
+| Sx | `fg=fg` | `@string.special.path` |
+| Sx | `fg=syntax_builtin_var italic` | `@variable.parameter.builtin` |
+| X1 | `sp=fg_muted strikethrough` | `DiagnosticDeprecated` |
+| R1 | `link=Search` | `GrugFarResultsMatch` |
+
+Choices the implementer made inside a confirmed row, where the row names a kind and not the group. Each is one line to change:
+
+- C1: `Folded`, `Label`, `Question`, `MoreMsg`, `PmenuKind`, `qfFileName` are `fg_dim` (labels and prompts); `WhichKeyGroup`, `DiffviewFolderName`, `diffFile`, `SnacksDashboardHeader`, `RenderMarkdownTableHead`, `NoiceConfirmBorder` are `accent_primary` (headers, directories, the same border as the command line); `DiffviewReference` is `route` bold, as a Neogit branch; `SnacksDashboardDesc` is `fg`; `PmenuBorder` and `BlinkCmpMenuBorder` are `line`, as `FloatBorder`; `@tag.builtin` and `@type.tag.css` follow `@tag`.
+- C1 and C6, mason: every azure or `ok` group became `accent_primary`, so the secondary header now equals the primary one.
+- C4: `TroubleCount`, `DiffviewReflogSelector` and `SnacksDashboardIcon` are `fg_dim`.
+- C10: fields and properties are `fg` (as variables), enum members `number`, constructors, structs and type parameters `type`, folders `accent_primary`.
+- C9: `rainbow1` to `rainbow6` are no longer defined; only the Markdown heading groups linked to them.
+- X1: `DiagnosticDeprecated` keeps Neovim's strikethrough and takes `fg_muted` as its line colour. Proposed in the design message, never confirmed on its own.
+- R1: `GrugFarResultsMatch` links to `Search`. Not an Architect decision; it follows design rule 1 and the accepted R14-1 test.
+
+Left as today because no row names them: `SpellLocal` (azure) and `SpellRare` (`ok`) underlines; the `csvCol*` column colours; `@markup.math`, `@markup.environment`, `@markup.environment.name`; `@property.css` and `@property.scss` (azure); `@tag.attribute` (`parameter`); `diffNewFile`, `FlashCurrent`, `SnacksDashboardKey` and the notifier's debug level (`number`); bold and italic on `ErrorMsg`; bold on `PmenuKindSel` and `PmenuExtraSel`; the selected row of blink.cmp (`line`), the picker and telescope (`surface`), which the new `selection` note would put on `selection`.
+
+- [U], for the Architect: the editor dump under the stage B scheme (plugin default groups, lualine, bufferline). In the stage A dump one plugin default carries `frontier` through a link without being "active now" by a strict reading: `TroubleIndentFoldClosed` (trouble.nvim links it to `CursorLineNr`). It is not set by the colourscheme and is left alone.
+
+
+### Round 15 (M8 stage B review, 2026-12-13): follow-up batch
+
+The Architect approved and committed stage B, and approved this follow-up. The editor dump under stage B passed the comparison: 365 differences, 205 named in a correction row, 160 through a link, none unexplained. One earlier run of the same dump lacked five `TroubleTodo*` groups; a rerun had them, so that session had not created them. The cause in trouble.nvim's loading is not confirmed.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R15-1: visible Markdown links were not `route` | Adopted (D1) | In a clean Neovim the label of `[label](url)` is captured as `@markup.link.label.markdown_inline`; render-markdown links `RenderMarkdownLink` to it (editor dump) | `@markup.link.label` is `route`, underlined. `@markup.link` (brackets, help-file links) stays `accent_primary`; `@markup.link.label.html` stays `fg` |
+| R15-2: `frontier` from plugin defaults was unchecked | Adopted (D2) | The stage B editor dump: 21 groups resolve to `frontier`; `TroubleIndentFoldClosed` is the one outside the list below | `TroubleIndentFoldClosed` is set to `fg_dim`. The scratch `compare.py` fails on any group that resolves to `frontier` outside one allow-list: `FRONTIER_GROUPS`, read from `theme/tests/test_nvim_scheme.py`, plus the editor-only groups |
+| R15-3: selected rows had two backgrounds | Adopted (D3), one part open | `PmenuKindSel`, `PmenuExtraSel` were on `surface`, `BlinkCmpMenuSelection` on `line`, `TelescopeSelection` on `surface`, all bold | All are on `selection`, without bold. `TelescopeSelection` is `fg`; `TelescopeSelectionCaret` keeps `accent_secondary` text on `selection`. The picker's cursor row: see the probe result below |
+| D4: choices inside rows | Adopted | — | Accepted as made, with one change: `BlinkCmpKindField` and `BlinkCmpKindProperty` are `parameter`. A kind icon takes the role of the kind's declaration (a field declaration is `parameter`); attribute access in code stays `fg` |
+| `GrugFarResultsMatch` on `Search` | Confirmed | — | No change |
+| SPEC rule tables | Adopted | — | The four rules added in stage B are now in SPEC's contrast table and separation list. No other SPEC edit |
+| `MCursor` | Corrected | Both dumps: `MCursor` links to `CurSearch` | Comment in the test and the Round 14 entry fixed |
+
+Editor-only groups allowed to carry `frontier` (defined by plugins or by the lualine theme, so the repo test cannot see them): `BufferLineIndicatorSelected`, `GrugFarResultsCursorLineNo`, `NeogitCursorLineNr`, `SnacksPickerPickWinCurrent`, `lualine_a_command`, `lualine_a_insert`, `lualine_a_normal`, `lualine_a_replace`, `lualine_a_terminal`, `lualine_a_visual`, and every `lualine_transitional_lualine_a_*` group (the separator after the mode block, drawn in the block's colour; its name depends on the component that follows).
+
+Lists share one selection language: the selected row is `selection`, text keeps its colour, no bold. That matches Yazi's completion and input rows (`selection`, no bold). Yazi's task and help rows are bold on `selection` (`theme/templates/yazi-theme.toml:105,110`); that difference is recorded, not changed.
+
+Correction rows added: D1-link (`@markup.link.label`), D2-trouble (`TroubleIndentFoldClosed`), D3-sel (`BlinkCmpMenuSelection`, `PmenuKindSel`, `PmenuExtraSel`, `TelescopeSelection`, `TelescopeSelectionCaret`), D4-kind (`BlinkCmpKindField`, `BlinkCmpKindProperty`).
+
+Editor probe, run by the Architect (a scratch script that opens a Lua, a Python and a shell sample, the Explorer and a file picker in a headless session with the full config, then dumps every group):
+
+- The list window that has focus (picker or Explorer) maps `CursorLine` to `SnacksPickerListCursorLine`, and snacks links that group to `Visual`. A list without focus maps `CursorLine` to `CursorLine`, so its cursor row is `surface` (corrected in Round 16; first recorded as both windows using the picker group). The focused list's cursor row was therefore already `selection`, and lost its bold with `Visual` in stage B; each item's text keeps its own colour. The colourscheme now sets `SnacksPickerListCursorLine` as a link to `Visual` itself, so the row no longer depends on the plugin's default. No visible change. `SnacksPickerSelected` (items marked with Tab) is left as it is: `fg` on `surface`, bold.
+- Comparison of that dump against the interim: 372 differences, 210 named in a correction row, 162 through a link, none unexplained, no value mismatches, `frontier` only on the allow-list. The two sessions held different buffers, so lualine (121 against 136 groups) and the bufferline icon groups differ in number; the icon groups that exist are `fg_dim`, in the bufferline and in lualine.
+- A first version of the probe hung when it opened a Markdown file headless; the main loop was blocked and the cause was not found. Markdown is left out of the probe.
+
+Open points the Architect raised, report only, nothing changed:
+
+- Lua table keys: `desc` is `@property` with the lua_ls token `@lsp.type.property` on top (`fg`). `callback` is also captured as `@function` because its value is a function, so it keeps bold while the token colours it `fg`. Unchanged from the interim.
+- Python class names: the name is captured as `@type` and `@type.definition` (bold); pyright sends no semantic token. The groups say bold; why it looked regular is not explained.
+- Status line file name: `ThemeStatusFileName` for an unmodified buffer. The modified case could not be read headless.
+- Shell: commands that are not builtins are `@function.call.bash` (`function`), builtins `@function.builtin.bash` (`accent_primary`), options and paths `@variable.parameter.bash` (`parameter`). All three are pins from before M8; SPEC's shell rule (commands `accent_primary`, options `fg_dim`, paths `fg`) is not applied to them.
+- blink.cmp: the kind icon component returns `BlinkCmpKindClass` and `BlinkCmpKindStruct`, both `type`. Why the icons looked grey is not explained.
+
+Still open:
+
+- `PmenuExtraSel` was `fg_muted` on `selection` (2.32) after this batch; Round 16 changes it.
+- The "left as today" list of the stage B entry stays a follow-up for after the default switch.
+
+### Round 16 (M8 stage B follow-up, 2026-12-13): closing batch
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R16-1: the cursor row of an unfocused list is `surface` | Adopted (D1) | The probe report: with the file picker focused, the Explorer's list window has `winhighlight=CursorLine:CursorLine`; while it had focus it had `CursorLine:SnacksPickerListCursorLine` | No change to the scheme: an unfocused list's cursor row stays `surface`, the list with focus shows `selection`. The Round 15 entry is corrected |
+| R16-2: detail text in the completion menu lost contrast on the selected row | Adopted (D2) | All four dumps: exactly `BlinkCmpLabelDescription`, `BlinkCmpLabelDetail` and `BlinkCmpSource` resolve through `PmenuExtra`, each by a direct link; nothing resolves through `PmenuExtraSel` | `PmenuExtra` is `fg_dim`, `PmenuExtraSel` `fg_dim` on `selection`. Contrast of `fg_dim`: 4.77 on `selection`, 6.48 on `surface` (was `fg_muted`: 2.32 and 3.16) |
+| D3: commands and arguments in shell code | Adopted | The probe: `ls` and `grep` are `@function.call.bash`, `echo` and `cd` also `@function.builtin.bash`, `-la` and `/tmp` both `@variable.parameter.bash` | `@function.call.bash` is `accent_primary` (new group); `@function.builtin.bash` already was; `@variable.parameter.bash` is `fg` (was a pin on `parameter`) |
+| D4: Lua functions in tables | Accepted as they are | The probe, Round 15 | `callback = function()` is bold because the value is a function (`@function`), which fits "definitions are bold"; the lua_ls property token colours it `fg` |
+| C1: shell prompt and shell code differ | Recorded | SPEC's shell paragraph speaks of the prompt | Added to the known differences in the Round 13 entry. No SPEC edit |
+
+Consequences of D3, accepted:
+
+- Options are not dimmed in shell code: Treesitter gives an option and a path the same capture, so they cannot be told apart.
+- A call to a function the script defines itself is `accent_primary` too, since it is captured as a command like any other.
+
+The five open points of Round 15 are closed: Lua keys by D4; Python class names wait for the Architect's `:Inspect`, no change; the status line file name is `accent_primary` bold, no change; shell by D3; the blink.cmp Class and Struct icons are left as they are.
+
+Correction rows added: D2-extra (`PmenuExtra`, `PmenuExtraSel`), D3-shell (`@function.call.bash`, `@variable.parameter.bash`).
+
+The probe script now takes the colourscheme as a parameter, so the interim and directorate can be dumped from the same kind of session (files loaded, Explorer and picker open). The 85 groups that the Round 15 probe dump held and the older interim dump did not (snacks picker windows, Python syntax groups, the status line file name component) are compared once the Architect has run it under both.
