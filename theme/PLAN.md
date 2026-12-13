@@ -966,6 +966,16 @@ Claude Code (not changed): per the reviewer, version 2.1.337 has `dark-ansi` and
 
 [U]: the highlighter and autosuggestion styles on screen (the plugins are not readable from the sandbox; only the generated file was sourced in `zsh -f`); completion menu colours; truecolour through tmux on WSL (risk 4). Not decided: a GTK/libadwaita target (the relayed text left it open), and the Limine and console reinstall.
 
+### GTK4 / libadwaita target, step 1 (Architect brief, 2026-12-13)
+
+Decisions (Architect): accent is `route` with `bg` on it, `accent_primary` as the fallback if cyan is too loud; focus rings in `route` are a recorded exception (SPEC, "GTK accent"); GTK4/libadwaita only, no `gtk-3.0` file and no adw-gtk3; no reload entry; separators and dim labels stay derived from the text colour; folder icons unchanged.
+
+- Step 1 (this change): target `gtk4` → `gtk/.config/gtk-4.0/gtk.css`, holding only `accent_bg_color` and `accent_fg_color`. Purpose: see on screen whether the user stylesheet wins over the accent libadwaita sets at run time. `bg` on `route` was already a required contrast rule (4.5).
+- Names checked in the stylesheet built into `/usr/lib/libadwaita-1.so.0` (libadwaita 1.10.0 and GTK 4.24.2 per their pkg-config files): `@define-color accent_bg_color %s;` (filled in at run time), `@define-color accent_fg_color white;`, and `accent_color` derived from `accent_bg_color` with `oklab(from @accent_bg_color ...)`, so it is not set here.
+- R12-3 (Stow folding) adopted; checked: `~/.config/gtk-3.0` and `~/.config/gtk-4.0` do not exist on this machine. The README's `mkdir -p` line now includes `~/.config/gtk-4.0`, the setup uses `stow --no-folding`, and `.gitignore` covers `bookmarks` and `settings.ini` under the package.
+- Portal: `/usr/share/xdg-desktop-portal/niri-portals.conf` has `default=gnome;gtk;` and no FileChooser line, so the GNOME backend is first choice. [U]: an override under `~/.config/xdg-desktop-portal` (unreadable from the sandbox), and whether Firefox uses the portal picker.
+- Step 2 (the full mapping and the `bg` on `error`/`ok` rules) waits for the Architect's result and a new go-ahead.
+
 ### Syntax revision (Architect feedback, 2026-12-09)
 
 Two rounds of on-screen feedback on Python syntax in Neovim, applied together after M4. The first round's values were measured but never applied; what was on screen for both rounds was the M4 state.

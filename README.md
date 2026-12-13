@@ -12,7 +12,7 @@ Listed per environment in `packages/`:
 
 ## Install
 ```bash
-mkdir -p ~/.config/zsh ~/.config/git   # prevent stow folding these dirs
+mkdir -p ~/.config/zsh ~/.config/git ~/.config/gtk-4.0   # prevent stow folding these dirs
 cd ~/dotfiles
 # Arch (add -n to preview)
 cat packages/shared.txt packages/arch.txt | xargs stow -v
@@ -27,6 +27,13 @@ On niri, `Mod+Shift+T` renders and reloads the apps whose files changed;
 `python -B -m theme reload` reloads without rendering.
 Shell colours (`ls`, eza, completion, command-line highlighting) live in `~/.dircolors`
 and `~/.zsh-theme.zsh`; an open shell picks up a new render with `source ~/.zsh-theme.zsh`.
+
+GTK4 and libadwaita apps (Files, the file chooser) read `~/.config/gtk-4.0/gtk.css`.
+`~/.config/gtk-4.0` must be a real directory, not a link into this repository, because
+GTK writes bookmarks and settings there: `mkdir -p ~/.config/gtk-4.0 && stow --no-folding -v gtk`.
+One-time setting: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark`.
+GTK apps read the file at start, so restart them after a render: `nautilus -q`, and for
+the file chooser `systemctl --user restart xdg-desktop-portal-gnome xdg-desktop-portal-gtk`.
 
 ## Private, untracked files
 - `~/.config/zsh/local.zsh`

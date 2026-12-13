@@ -101,6 +101,11 @@ environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
 reload_absent_exit_codes = [1]
 
+[gtk4]
+template = "gtk4.css"
+output = "gtk/.config/gtk-4.0/gtk.css"
+environment = "arch"
+
 [limine]
 template = "limine-theme.conf"
 output = "system-arch/limine/theme.conf"

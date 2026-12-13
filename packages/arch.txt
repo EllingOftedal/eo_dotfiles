@@ -5,3 +5,4 @@ ghostty
 fuzzel
 mako
 launchers
+gtk

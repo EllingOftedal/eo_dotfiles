@@ -1,0 +1,14 @@
+/* Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+ * Template: theme/templates/gtk4.css
+ * Read by every GTK4 app at start, after its theme. libadwaita 1.10 derives its CSS
+ * variables from these named colours (`--accent-bg-color: @accent_bg_color`), so
+ * redefining a name here recolours the widgets that use it.
+ *
+ * Step 1 of the GTK target: the accent only, to see on screen whether this file wins
+ * over the accent libadwaita sets at run time. */
+
+/* route: GTK's accent marks what is chosen or switched on (selected files, switches,
+ * checkboxes, suggested buttons, links). Focus rings follow it. */
+@define-color accent_bg_color #3fd8e0;
+/* bg: text and icons on the accent. */
+@define-color accent_fg_color #0b1210;

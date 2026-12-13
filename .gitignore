@@ -5,3 +5,6 @@
 *.zwc
 __pycache__/
 .ruff_cache/
+# GTK writes these next to gtk.css if the directory is ever a folded symlink.
+gtk/.config/gtk-*/bookmarks
+gtk/.config/gtk-*/settings.ini
