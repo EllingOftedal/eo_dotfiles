@@ -5,8 +5,8 @@ return function(p)
   return {
     WhichKey = { link = "NormalFloat" },
     WhichKeyBorder = { link = "FloatBorder" },
-    WhichKeyDesc = { fg = r.syntax_parameter },
-    WhichKeyGroup = { fg = r.syntax_function },
+    WhichKeyDesc = { fg = r.fg },
+    WhichKeyGroup = { fg = r.accent_primary },
     WhichKeySeparator = { fg = r.fg_muted },
     WhichKeyValue = { fg = r.fg_muted },
   }

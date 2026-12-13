@@ -4,7 +4,7 @@ return function(p)
   local r = p.roles
   return {
     TelescopeBorder = { link = "FloatBorder" },
-    TelescopeMatching = { fg = r.syntax_function },
+    TelescopeMatching = { fg = r.route },
     TelescopeNormal = { link = "NormalFloat" },
     TelescopePreviewNormal = { link = "TelescopeNormal" },
     TelescopePromptNormal = { link = "TelescopeNormal" },

@@ -5,10 +5,10 @@ return function(p)
   return {
     NoiceCmdline = { fg = r.fg },
     NoiceCmdlineIcon = { fg = r.fg_dim, italic = true },
-    NoiceCmdlineIconSearch = { fg = r.warn },
+    NoiceCmdlineIconSearch = { fg = r.fg_dim },
     NoiceCmdlinePopupBorder = { fg = r.accent_primary },
-    NoiceCmdlinePopupBorderSearch = { fg = r.warn },
-    NoiceConfirmBorder = { fg = r.syntax_function },
+    NoiceCmdlinePopupBorderSearch = { fg = r.fg_dim },
+    NoiceConfirmBorder = { fg = r.accent_primary },
     NoiceFormatProgressDone = { fg = r.fg_dim, bg = r.line },
     NoiceFormatProgressTodo = { fg = r.fg_dim, bg = r.surface },
     NoiceMini = { fg = r.fg_dim, blend = 0 },

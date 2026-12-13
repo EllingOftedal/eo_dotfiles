@@ -24,12 +24,31 @@ HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}\b")
 COLOUR_KEYS = ("fg", "bg", "sp")
 NVIM_TIMEOUT_SECONDS = 30.0
 
-# Design rule 1: frontier is only for what is active right now.
+# The palette tables a highlight group may take its colours from. The ANSI colours belong to
+# the terminal, and the catppuccin table to the interim.
+GROUP_COLOUR_TABLES = ("roles", "diff", "diagnostic")
+PALETTE_TABLE = re.compile(r"^  (\w+) = \{$")
+PALETTE_ENTRY = re.compile(r'^    (\w+) = "(#[0-9a-f]{6})",$')
+
+# Design rule 1: frontier is only for what is active right now. The cursors, the current
+# search match, the current line's number, and the item Neogit is acting on. Neovim links
+# MCursor (an extra cursor) to Cursor by default.
 FRONTIER_GROUPS = frozenset(
-    {"CurSearch", "Cursor", "CursorLineNr", "IncSearch", "NeogitActiveItem"}
+    {
+        "CurSearch",
+        "Cursor",
+        "CursorIM",
+        "CursorLineNr",
+        "IncSearch",
+        "MCursor",
+        "NeogitActiveItem",
+        "TermCursor",
+        "lCursor",
+    }
 )
 
-# Records every group the colourscheme sets, exactly as passed to nvim_set_hl.
+# Records every group the colourscheme sets, exactly as passed to nvim_set_hl, and then
+# the colours of every group that exists, with links followed.
 RECORDER_LUA = """
 vim.opt.runtimepath:prepend(vim.env.THEME_TEST_CONFIG)
 local groups = {}
@@ -41,19 +60,52 @@ vim.api.nvim_set_hl = function(namespace, name, spec)
   return set_highlight(namespace, name, spec)
 end
 vim.cmd.colorscheme("directorate")
+vim.api.nvim_set_hl = set_highlight
+local resolved = {}
+for name in pairs(vim.api.nvim_get_hl(0, {})) do
+  local colours = {}
+  for key, value in pairs(vim.api.nvim_get_hl(0, { name = name, link = false })) do
+    if key == "fg" or key == "bg" or key == "sp" then
+      colours[key] = ("#%06x"):format(value)
+    end
+  end
+  resolved[name] = next(colours) and colours or vim.empty_dict()
+end
 local file = assert(io.open(vim.env.THEME_TEST_OUTPUT, "w"))
-file:write(vim.json.encode({ colors_name = vim.g.colors_name, groups = groups }))
+local result = { colors_name = vim.g.colors_name, groups = groups, resolved = resolved }
+file:write(vim.json.encode(result))
 file:close()
 """
+
+
+def palette_tables(*, palette_text: str) -> dict[str, dict[str, str]]:
+    """Read the named colours of each table in the generated palette.lua.
+
+    What: returns `{table: {key: hex}}` for the tables that hold `key = "#rrggbb"` entries.
+    How: the file is generated, so its layout is fixed: a table opens at two spaces of
+    indentation and its entries sit at four.
+    """
+    tables: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    for line in palette_text.splitlines():
+        opened = PALETTE_TABLE.match(line)
+        if opened:
+            current = tables.setdefault(opened.group(1), {})
+            continue
+        entry = PALETTE_ENTRY.match(line)
+        if entry and current is not None:
+            current[entry.group(1)] = entry.group(2)
+    return tables
 
 
 def load_colourscheme() -> dict[str, object]:
     """Load the colourscheme in a clean Neovim and return what it set.
 
-    What: returns `colors_name` and every group with the spec given to `nvim_set_hl`.
+    What: returns `colors_name`, every group with the spec given to `nvim_set_hl`
+    (`groups`), and the colours of every existing group with links followed (`resolved`).
     How: a recorder script wraps `nvim_set_hl`, applies the colourscheme and writes JSON.
-    Why: reading the calls, not the resulting screen state, shows the values as written,
-    before Neovim resolves links or fills in defaults.
+    Why: the calls show the values as written, before Neovim resolves links or fills in
+    defaults; the resolved colours show what a group that only links ends up carrying.
     """
     with tempfile.TemporaryDirectory() as scratch:
         scratch_path = Path(scratch)
@@ -95,7 +147,8 @@ class ColourschemeTests(unittest.TestCase):
         loaded = load_colourscheme()
         cls.colors_name = loaded["colors_name"]
         cls.groups: dict[str, dict[str, object]] = loaded["groups"]
-        cls.palette_text = PALETTE_PATH.read_text(encoding="utf-8")
+        cls.resolved: dict[str, dict[str, str]] = loaded["resolved"]
+        cls.palette = palette_tables(palette_text=PALETTE_PATH.read_text(encoding="utf-8"))
 
     def test_colourscheme_loads_under_its_own_name(self) -> None:
         """Loading sets `colors_name` and defines the groups everything else builds on."""
@@ -104,9 +157,15 @@ class ColourschemeTests(unittest.TestCase):
             with self.subTest(group=name):
                 self.assertIn(name, self.groups)
 
-    def test_every_colour_is_a_palette_value(self) -> None:
-        """No group carries a colour that the generated palette does not hold."""
-        palette_values = {value.lower() for value in HEX_COLOUR.findall(self.palette_text)}
+    def test_every_colour_is_a_role_or_a_derived_tint(self) -> None:
+        """Groups take colours from the roles and the diff and diagnostic tints only.
+
+        A terminal colour or one of the interim's catppuccin greys fails, even though the
+        generated palette holds it.
+        """
+        palette_values = {
+            value for table in GROUP_COLOUR_TABLES for value in self.palette[table].values()
+        }
         for name, spec in sorted(self.groups.items()):
             for key in COLOUR_KEYS:
                 if key not in spec:
@@ -115,14 +174,16 @@ class ColourschemeTests(unittest.TestCase):
                     self.assertIn(str(spec[key]).lower(), palette_values)
 
     def test_frontier_is_only_on_what_is_active_now(self) -> None:
-        """Design rule 1: the groups carrying frontier are exactly the allowed ones."""
-        match = re.search(r'^\s*frontier = "(#[0-9a-f]{6})"', self.palette_text, re.MULTILINE)
-        assert match is not None
-        frontier = match.group(1)
+        """Design rule 1: the groups carrying frontier are exactly the allowed ones.
+
+        Links are followed, so a group that links to an allowed group is caught too. That
+        covers the groups the colourscheme sets and the ones Neovim links by default.
+        """
+        frontier = self.palette["roles"]["frontier"]
         carrying = {
             name
-            for name, spec in self.groups.items()
-            if any(str(spec.get(key, "")).lower() == frontier for key in COLOUR_KEYS)
+            for name, colours in self.resolved.items()
+            if any(colours.get(key) == frontier for key in COLOUR_KEYS)
         }
         self.assertEqual(carrying, FRONTIER_GROUPS)
 

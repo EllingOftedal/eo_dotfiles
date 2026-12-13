@@ -1086,3 +1086,122 @@ Stage A result:
 - The test's `frontier` allow-list: `CursorLineNr`, `Cursor`, `CurSearch`, `IncSearch`, `NeogitActiveItem`.
 - [U], for the Architect: `:colorscheme directorate` in the real editor (plugin default groups, lualine, bufferline, on-screen captures); the editor dump script has not been run by the implementer, since the plugins are unreadable from the sandbox. Whether any installed plugin still links to one of the 60 dropped old names shows in that dump.
 - Known differences between apps, recorded here and not in SPEC (Architect decision): Markdown quotes are `fg_dim` in Neovim and `accent_secondary` in the tmTheme; escapes are `number` in Neovim and `fg` in zsh; paths in code are `fg` without the shell's underline. These take effect in stage B.
+
+
+### Round 14 (M8 stage A review, 2026-12-13) and M8 stage B notes
+
+Round 14 approved stage A. The reviewer compared the Architect's editor dumps: 143 groups differed with links followed, of which 19 were the approved ones, 10 followed an approved group through a link, 14 were lualine groups that had only been renumbered, and 100 were leftovers of plugins that are not installed or of pre-0.10 names.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R14-1: the `frontier` test did not follow links | Adopted | Ran the changed test against stage A: it failed on two groups | The test now reads the colours Neovim itself resolves for every group. Found: `GrugFarResultsMatch` linked to `IncSearch`, so every match in the grug-far results carried `frontier`; it now links to `Search` (row R1). `MCursor` is linked to `Cursor` by Neovim and is on the allow-list |
+| R14-2: the editor comparison mixed noise with real differences | Adopted | Ran the new script on the stage A editor dumps: 19 named, 10 through a link, 0 unexplained, lualine 121 against 121 | The scratch `compare.py` matches numbered `lualine_*` groups by order, reports groups that are absent or emptied separately and fails if one belongs to a plugin in `lazy-lock.json`, checks each corrected group against the value in the corrections list, and fails on any difference that is neither in the list nor linked to a group in it |
+| Palette-value test narrowed | Adopted | — | A group may only hold a value from the `roles`, `diff` and `diagnostic` tables; an ANSI colour or a catppuccin grey fails |
+| Pins | Recorded | Both names are in the pin list and in the dropped list | 241 of the 243 pins are carried; `@namespace` and `@namespace.builtin` are dropped as pre-0.10 names |
+
+Architect decisions for stage B (Round 14): `@keyword.conditional.ternary` stays on `Operator` (`fg_dim`); `@keyword.directive` and `@keyword.directive.define` become `keyword` through `PreProc`; the lualine components coloured from `Special` and `Debug` become `number`.
+
+Stage B result:
+
+- The colourscheme no longer reads the `catppuccin` table: `mantle` became `bg_alt` (`CursorColumn`: `surface`), `overlay2` `fg_dim`, `overlay1` `fg_muted`. 684 groups are set (687, less the six `rainbow*` groups, plus `@variable.parameter.builtin`, `DiagnosticUnnecessary` and `DiagnosticDeprecated`).
+- Sandbox comparison against the interim, clean headless Neovim: 258 groups differ with links followed; 183 are named in the corrections list (the 14 stage A groups that stage B did not touch again included), 75 follow one of those through a link, none is unexplained, and every listed group holds the listed value.
+- **Filetype icons lose their colour.** The nine `MiniIcons*` groups are `fg_dim`, so file icons in the bufferline, lualine, the picker and which-key are all `fg_dim`. Directory icons keep `accent_primary` and special directories `type` (through `ThemeDirectoryIcon` and `ThemeSpecialDirectory`).
+- lualine components that turn from `parameter` to `number`, because LazyVim colours them from `Special` or `Debug`: the project root directory name (section c, from `Special`), the count of pending plugin updates (section x, from `Special`), and the debugger status (section x, from `Debug`; shown only while nvim-dap runs, which is not installed). The key-sequence and macro-recording components read `Statement` and `Constant` and do not change.
+- Validator rules added (`theme/palette.toml`): `selection` against `surface` at least ΔE 8 (measured 9.39); `route` on `selection` at least 4.5 (7.12); `fg_muted` on `bg_alt` at least 3 (3.71); `number` against `string_doc` at least ΔE 12 (27.63). 106 rules, none failed.
+- SPEC edits, four: `selection` also marks matched pairs; Neovim floats use `bg_alt`; escapes and special characters are `number`; file icons are `fg_dim`. The rule tables in SPEC's validation section were not touched.
+- Test: the `frontier` allow-list is `CurSearch`, `Cursor`, `CursorIM`, `CursorLineNr`, `IncSearch`, `MCursor`, `NeogitActiveItem`, `TermCursor`, `lCursor`.
+
+Corrections, in the form the comparison script reads (row, definition by role, groups). Rows: A1 bold off the selection groups; A2 diagnostics upright; A6 `NeogitFilePath` upright; B1 to B3 the greys; C1 azure used as an interface accent; C2 links; C3 changed and info; C4 mauve on what is not a parameter; C5 `warn` where nothing is wrong; C6 `ok` where nothing succeeded; C8 cursors; C9 headings; C10 blink.cmp kinds; C11 mini.icons; C12 `healthSuccess`; D1 comment badges; D2 groups that linked to `Comment` without being comment text; S the Special family; Sx its exceptions; X1 `DiagnosticDeprecated`; R1 from R14-1.
+
+| Row | Definition | Groups |
+|---|---|---|
+| A1 | `fg=fg bg=selection` | `PmenuSel` |
+| A1 | `bg=selection` | `Visual`, `VisualNOS` |
+| A2 | `fg=error` | `DiagnosticError` |
+| A2 | `fg=hint` | `DiagnosticHint` |
+| A2 | `fg=info` | `DiagnosticInfo` |
+| A2 | `fg=ok` | `DiagnosticOk` |
+| A2 | `fg=error bg=diagnostic.error` | `DiagnosticVirtualTextError` |
+| A2 | `fg=hint bg=diagnostic.hint` | `DiagnosticVirtualTextHint` |
+| A2 | `fg=info bg=diagnostic.info` | `DiagnosticVirtualTextInfo` |
+| A2 | `fg=ok bg=diagnostic.ok` | `DiagnosticVirtualTextOk` |
+| A2 | `fg=warn bg=diagnostic.warn` | `DiagnosticVirtualTextWarn` |
+| A2 | `fg=warn` | `DiagnosticWarn` |
+| A6 | `fg=fg` | `NeogitFilePath` |
+| B1 | `bg=surface` | `CursorColumn` |
+| B1 | `fg=line bg=bg_alt` | `FloatBorder`, `PmenuBorder`, `StatusLineNC`, `BlinkCmpMenuBorder` |
+| B1 | `fg=accent_primary bg=bg_alt bold` | `FloatTitle` |
+| B1 | `fg=fg bg=bg_alt` | `NormalFloat`, `StatusLine`, `DiffviewNormal` |
+| B1 | `fg=fg_dim bg=bg_alt` | `PmenuKind` |
+| B1 | `bg=bg_alt` | `TabLineFill`, `RenderMarkdownCode` |
+| B2 | `fg=fg_dim` | `PreInsert`, `Delimiter`, `@punctuation.bracket`, `BlinkCmpLabel` |
+| B2 | `fg=bg bg=fg_dim` | `TermCursorNC` |
+| B3 | `fg=fg_muted` | `Conceal`, `Dimmed`, `@markup.list.unchecked` |
+| C1 | `fg=fg_dim bg=line` | `Folded` |
+| C1 | `fg=fg_dim` | `MoreMsg`, `Question`, `Label`, `qfFileName` |
+| C1 | `fg=fg_dim bg=surface bold` | `PmenuKindSel` |
+| C1 | `fg=accent_primary` | `diffFile`, `DiffviewFolderSign`, `DiffviewPrimary`, `NoiceConfirmBorder`, `RenderMarkdownTableHead`, `SnacksDashboardHeader`, `WhichKeyGroup` |
+| C1 | `fg=syntax_keyword` | `@tag`, `@tag.builtin`, `@type.tag.css` |
+| C1 | `fg=accent_primary bold` | `DiffviewFilePanelTitle`, `DiffviewFolderName` |
+| C1 | `fg=route bold` | `DiffviewReference` |
+| C1 | `fg=bg bg=accent_primary bold` | `MasonHeaderSecondary`, `MasonHighlightBlockBold` |
+| C1 | `fg=bg bg=accent_primary` | `MasonHighlightBlockSecondary` |
+| C1 | `fg=fg` | `SnacksDashboardDesc` |
+| C1 | `fg=route` | `SnacksPickerMatch`, `TelescopeMatching` |
+| C2 | `fg=route underline` | `markdownLinkText`, `@markup.link.url`, `@string.special.url`, `@string.special.url.html` |
+| C3 | `fg=info` | `diffChanged`, `NeogitNotificationInfo`, `SnacksNotifierBorderInfo`, `SnacksNotifierIconInfo`, `SnacksNotifierInfo` |
+| C3 | `fg=info italic` | `SnacksNotifierTitleInfo` |
+| C4 | `fg=syntax_keyword` | `PreProc` |
+| C4 | `fg=fg_dim` | `@markup.quote`, `DiffviewReflogSelector` |
+| C4 | `fg=syntax_string` | `@string.regex`, `@string.regexp` |
+| C4 | `fg=fg_dim bold` | `SnacksDashboardIcon` |
+| C4 | `fg=fg_dim bg=line` | `TroubleCount` |
+| C4 | `fg=fg` | `WhichKeyDesc` |
+| C5 | `fg=fg_dim` | `diffOldFile`, `qfLineNr`, `NoiceCmdlineIconSearch`, `NoiceCmdlinePopupBorderSearch` |
+| C5 | `fg=fg` | `@label.yaml` |
+| C5 | `fg=syntax_type` | `@property.class.css`, `@property.id.css` |
+| C5 | `fg=route` | `DiffviewFilePanelSelected` |
+| C5 | `fg=info` | `DiffviewStatusCopied`, `DiffviewStatusModified`, `DiffviewStatusRenamed`, `DiffviewStatusTypeChange` |
+| C5 | `fg=bg bg=fg_dim bold` | `MasonMutedBlockBold` |
+| C5 | `fg=fg_dim italic` | `SnacksDashboardFooter` |
+| C6 | `fg=accent_secondary` | `@markup.raw`, `DiffviewSecondary` |
+| C6 | `fg=bg bg=route bold` | `FlashLabel` |
+| C6 | `fg=accent_primary` | `MasonHighlight` |
+| C6 | `fg=bg bg=accent_primary` | `MasonHighlightBlock` |
+| C6 | `fg=fg` | `TroubleText` |
+| C8 | `fg=bg bg=frontier` | `CursorIM`, `TermCursor`, `lCursor` |
+| C9 | `fg=accent_primary bold` | `htmlH1`, `htmlH2`, `markdownHeadingDelimiter`, `@markup.heading`, `RenderMarkdownH1`, `RenderMarkdownH2`, `RenderMarkdownH3`, `RenderMarkdownH4`, `RenderMarkdownH5`, `RenderMarkdownH6` |
+| C9 | `link=Title` | `markdownH1`, `markdownH2`, `markdownH3`, `markdownH4`, `markdownH5`, `markdownH6` |
+| C9 | `absent` | `rainbow1`, `rainbow2`, `rainbow3`, `rainbow4`, `rainbow5`, `rainbow6` |
+| C9 | `link=@markup.heading` | `@markup.heading.1.markdown`, `@markup.heading.2.markdown`, `@markup.heading.3.markdown`, `@markup.heading.4.markdown`, `@markup.heading.5.markdown`, `@markup.heading.6.markdown` |
+| C10 | `fg=fg_dim` | `BlinkCmpKind`, `BlinkCmpKindColor`, `BlinkCmpKindEvent`, `BlinkCmpKindFile`, `BlinkCmpKindModule`, `BlinkCmpKindReference`, `BlinkCmpKindSnippet`, `BlinkCmpKindUnit` |
+| C10 | `fg=syntax_type` | `BlinkCmpKindClass`, `BlinkCmpKindConstructor`, `BlinkCmpKindEnum`, `BlinkCmpKindInterface`, `BlinkCmpKindStruct`, `BlinkCmpKindTypeParameter` |
+| C10 | `fg=syntax_number` | `BlinkCmpKindEnumMember` |
+| C10 | `fg=fg` | `BlinkCmpKindField`, `BlinkCmpKindProperty`, `BlinkCmpKindVariable` |
+| C10 | `fg=accent_primary` | `BlinkCmpKindFolder` |
+| C10 | `fg=syntax_string` | `BlinkCmpKindText` |
+| C11 | `fg=fg_dim` | `MiniIconsAzure`, `MiniIconsBlue`, `MiniIconsGreen`, `MiniIconsGrey`, `MiniIconsOrange`, `MiniIconsPurple`, `MiniIconsRed`, `MiniIconsYellow` |
+| C12 | `fg=ok` | `healthSuccess` |
+| D1 | `fg=bg bg=hint` | `@comment.hint` |
+| D1 | `fg=bg bg=info` | `@comment.note` |
+| D2 | `fg=fg_muted` | `DiagnosticUnnecessary`, `DiffviewDim1`, `DiffviewFilePanelPath`, `NeogitObjectId`, `NeogitRebaseDone`, `NeogitStash` |
+| S | `fg=syntax_number` | `Special`, `@character.special.html`, `@string.escape`, `@string.special.symbol`, `@string.special.symbol.ruby` |
+| Sx | `fg=fg_dim` | `@punctuation.special` |
+| Sx | `fg=fg` | `@string.special.path` |
+| Sx | `fg=syntax_builtin_var italic` | `@variable.parameter.builtin` |
+| X1 | `sp=fg_muted strikethrough` | `DiagnosticDeprecated` |
+| R1 | `link=Search` | `GrugFarResultsMatch` |
+
+Choices the implementer made inside a confirmed row, where the row names a kind and not the group. Each is one line to change:
+
+- C1: `Folded`, `Label`, `Question`, `MoreMsg`, `PmenuKind`, `qfFileName` are `fg_dim` (labels and prompts); `WhichKeyGroup`, `DiffviewFolderName`, `diffFile`, `SnacksDashboardHeader`, `RenderMarkdownTableHead`, `NoiceConfirmBorder` are `accent_primary` (headers, directories, the same border as the command line); `DiffviewReference` is `route` bold, as a Neogit branch; `SnacksDashboardDesc` is `fg`; `PmenuBorder` and `BlinkCmpMenuBorder` are `line`, as `FloatBorder`; `@tag.builtin` and `@type.tag.css` follow `@tag`.
+- C1 and C6, mason: every azure or `ok` group became `accent_primary`, so the secondary header now equals the primary one.
+- C4: `TroubleCount`, `DiffviewReflogSelector` and `SnacksDashboardIcon` are `fg_dim`.
+- C10: fields and properties are `fg` (as variables), enum members `number`, constructors, structs and type parameters `type`, folders `accent_primary`.
+- C9: `rainbow1` to `rainbow6` are no longer defined; only the Markdown heading groups linked to them.
+- X1: `DiagnosticDeprecated` keeps Neovim's strikethrough and takes `fg_muted` as its line colour. Proposed in the design message, never confirmed on its own.
+- R1: `GrugFarResultsMatch` links to `Search`. Not an Architect decision; it follows design rule 1 and the accepted R14-1 test.
+
+Left as today because no row names them: `SpellLocal` (azure) and `SpellRare` (`ok`) underlines; the `csvCol*` column colours; `@markup.math`, `@markup.environment`, `@markup.environment.name`; `@property.css` and `@property.scss` (azure); `@tag.attribute` (`parameter`); `diffNewFile`, `FlashCurrent`, `SnacksDashboardKey` and the notifier's debug level (`number`); bold and italic on `ErrorMsg`; bold on `PmenuKindSel` and `PmenuExtraSel`; the selected row of blink.cmp (`line`), the picker and telescope (`surface`), which the new `selection` note would put on `selection`.
+
+- [U], for the Architect: the editor dump under the stage B scheme (plugin default groups, lualine, bufferline). In the stage A dump one plugin default carries `frontier` through a link without being "active now" by a strict reading: `TroubleIndentFoldClosed` (trouble.nvim links it to `CursorLineNr`). It is not set by the colourscheme and is left alone.

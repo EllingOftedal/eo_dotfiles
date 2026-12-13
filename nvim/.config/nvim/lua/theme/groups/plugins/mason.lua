@@ -5,16 +5,16 @@ return function(p)
   return {
     MasonError = { fg = r.error },
     MasonHeader = { fg = r.bg, bg = r.accent_primary, bold = true },
-    MasonHeaderSecondary = { fg = r.bg, bg = r.syntax_function, bold = true },
+    MasonHeaderSecondary = { fg = r.bg, bg = r.accent_primary, bold = true },
     MasonHeading = { fg = r.accent_primary, bold = true },
-    MasonHighlight = { fg = r.ok },
-    MasonHighlightBlock = { fg = r.bg, bg = r.ok },
-    MasonHighlightBlockBold = { fg = r.bg, bg = r.syntax_function, bold = true },
+    MasonHighlight = { fg = r.accent_primary },
+    MasonHighlightBlock = { fg = r.bg, bg = r.accent_primary },
+    MasonHighlightBlockBold = { fg = r.bg, bg = r.accent_primary, bold = true },
     MasonHighlightBlockBoldSecondary = { fg = r.bg, bg = r.accent_primary, bold = true },
-    MasonHighlightBlockSecondary = { fg = r.bg, bg = r.syntax_function },
+    MasonHighlightBlockSecondary = { fg = r.bg, bg = r.accent_primary },
     MasonHighlightSecondary = { fg = r.accent_primary },
     MasonMuted = { fg = r.fg_muted },
     MasonMutedBlock = { fg = r.bg, bg = r.fg_muted },
-    MasonMutedBlockBold = { fg = r.bg, bg = r.warn, bold = true },
+    MasonMutedBlockBold = { fg = r.bg, bg = r.fg_dim, bold = true },
   }
 end

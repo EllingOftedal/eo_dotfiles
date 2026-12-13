@@ -5,7 +5,7 @@ return function(p)
   return {
     FlashBackdrop = { fg = r.fg_muted },
     FlashCurrent = { fg = r.syntax_number, bg = r.bg },
-    FlashLabel = { fg = r.ok, bg = r.bg, bold = true },
+    FlashLabel = { fg = r.bg, bg = r.route, bold = true },
     FlashMatch = { fg = r.accent_primary, bg = r.bg },
     FlashPrompt = { link = "NormalFloat" },
   }

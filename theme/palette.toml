@@ -91,6 +91,10 @@ contrast = [
     { foreground = "syntax_builtin_var", background = "surface", minimum = 4.5 },
     { foreground = "syntax_comment", background = "bg", minimum = 3.0 },
     { foreground = "syntax_comment", background = "surface", minimum = 3.0 },
+    # Neovim: a matched pair is route text on selection; floats sit on bg_alt and hold
+    # muted text.
+    { foreground = "route",    background = "selection", minimum = 4.5 },
+    { foreground = "fg_muted", background = "bg_alt",    minimum = 3.0 },
 ]
 
 # Each entry checks every role in `first` against every role in `second`.
@@ -116,6 +120,10 @@ separation = [
     { first = ["syntax_number"], second = ["syntax_parameter"], minimum = 20.0 },
     { first = ["syntax_type", "syntax_string"], second = ["syntax_builtin_var"] },
     { first = ["syntax_string"], second = ["syntax_type"], required = false },
+    # Escapes and special characters are number, inside strings and docstrings.
+    { first = ["syntax_string_doc"], second = ["syntax_number"] },
+    # A selected row or matched pair on the cursorline: two backgrounds, so a lower minimum.
+    { first = ["surface"], second = ["selection"], minimum = 8.0 },
 ]
 
 # Lightness hierarchy (CIELAB L*), so separation does not rely on hue alone.

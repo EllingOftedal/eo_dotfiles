@@ -3,14 +3,14 @@
 return function(p)
   local r = p.roles
   return {
-    MiniIconsAzure = { fg = r.syntax_function },
-    MiniIconsBlue = { fg = r.syntax_function },
+    MiniIconsAzure = { fg = r.fg_dim },
+    MiniIconsBlue = { fg = r.fg_dim },
     MiniIconsCyan = { fg = r.fg_dim },
-    MiniIconsGreen = { fg = r.ok },
-    MiniIconsGrey = { fg = r.fg },
-    MiniIconsOrange = { fg = r.syntax_number },
-    MiniIconsPurple = { fg = r.accent_primary },
-    MiniIconsRed = { fg = r.error },
-    MiniIconsYellow = { fg = r.warn },
+    MiniIconsGreen = { fg = r.fg_dim },
+    MiniIconsGrey = { fg = r.fg_dim },
+    MiniIconsOrange = { fg = r.fg_dim },
+    MiniIconsPurple = { fg = r.fg_dim },
+    MiniIconsRed = { fg = r.fg_dim },
+    MiniIconsYellow = { fg = r.fg_dim },
   }
 end
