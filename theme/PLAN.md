@@ -1085,7 +1085,7 @@ Stage A result:
 - Stage A still reads three greys that are not roles (`mantle`, `overlay1`, `overlay2`) from the `catppuccin` table of `palette.lua`, and keeps what catppuccin merged into pinned groups (bold on `Visual` and `PmenuSel`, italic on diagnostics). Both end in stage B.
 - The test's `frontier` allow-list: `CursorLineNr`, `Cursor`, `CurSearch`, `IncSearch`, `NeogitActiveItem`.
 - [U], for the Architect: `:colorscheme directorate` in the real editor (plugin default groups, lualine, bufferline, on-screen captures); the editor dump script has not been run by the implementer, since the plugins are unreadable from the sandbox. Whether any installed plugin still links to one of the 60 dropped old names shows in that dump.
-- Known differences between apps, recorded here and not in SPEC (Architect decision): Markdown quotes are `fg_dim` in Neovim and `accent_secondary` in the tmTheme; escapes are `number` in Neovim and `fg` in zsh; paths in code are `fg` without the shell's underline. These take effect in stage B.
+- Known differences between apps, recorded here and not in SPEC (Architect decision): Markdown quotes are `fg_dim` in Neovim and `accent_secondary` in the tmTheme; escapes are `number` in Neovim and `fg` in zsh; paths in code are `fg` without the shell's underline; SPEC's shell rule (options `fg_dim`, an existing path underlined) describes the shell prompt, while in shell code every argument is `fg` and options are not dimmed (Round 16). These take effect in stage B.
 
 
 ### Round 14 (M8 stage A review, 2026-12-13) and M8 stage B notes
@@ -1229,7 +1229,7 @@ Correction rows added: D1-link (`@markup.link.label`), D2-trouble (`TroubleInden
 
 Editor probe, run by the Architect (a scratch script that opens a Lua, a Python and a shell sample, the Explorer and a file picker in a headless session with the full config, then dumps every group):
 
-- The picker's and the Explorer's list windows map `CursorLine` to `SnacksPickerListCursorLine`, and snacks links that group to `Visual`. Their cursor row was therefore already `selection`, and lost its bold with `Visual` in stage B; each item's text keeps its own colour. The colourscheme now sets `SnacksPickerListCursorLine` as a link to `Visual` itself, so the row no longer depends on the plugin's default. No visible change. `SnacksPickerSelected` (items marked with Tab) is left as it is: `fg` on `surface`, bold.
+- The list window that has focus (picker or Explorer) maps `CursorLine` to `SnacksPickerListCursorLine`, and snacks links that group to `Visual`. A list without focus maps `CursorLine` to `CursorLine`, so its cursor row is `surface` (corrected in Round 16; first recorded as both windows using the picker group). The focused list's cursor row was therefore already `selection`, and lost its bold with `Visual` in stage B; each item's text keeps its own colour. The colourscheme now sets `SnacksPickerListCursorLine` as a link to `Visual` itself, so the row no longer depends on the plugin's default. No visible change. `SnacksPickerSelected` (items marked with Tab) is left as it is: `fg` on `surface`, bold.
 - Comparison of that dump against the interim: 372 differences, 210 named in a correction row, 162 through a link, none unexplained, no value mismatches, `frontier` only on the allow-list. The two sessions held different buffers, so lualine (121 against 136 groups) and the bufferline icon groups differ in number; the icon groups that exist are `fg_dim`, in the bufferline and in lualine.
 - A first version of the probe hung when it opened a Markdown file headless; the main loop was blocked and the cause was not found. Markdown is left out of the probe.
 
@@ -1243,5 +1243,26 @@ Open points the Architect raised, report only, nothing changed:
 
 Still open:
 
-- `PmenuExtraSel` is `fg_muted` on `selection`, the pair the validator already reports as advisory (2.32).
+- `PmenuExtraSel` was `fg_muted` on `selection` (2.32) after this batch; Round 16 changes it.
 - The "left as today" list of the stage B entry stays a follow-up for after the default switch.
+
+### Round 16 (M8 stage B follow-up, 2026-12-13): closing batch
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R16-1: the cursor row of an unfocused list is `surface` | Adopted (D1) | The probe report: with the file picker focused, the Explorer's list window has `winhighlight=CursorLine:CursorLine`; while it had focus it had `CursorLine:SnacksPickerListCursorLine` | No change to the scheme: an unfocused list's cursor row stays `surface`, the list with focus shows `selection`. The Round 15 entry is corrected |
+| R16-2: detail text in the completion menu lost contrast on the selected row | Adopted (D2) | All four dumps: exactly `BlinkCmpLabelDescription`, `BlinkCmpLabelDetail` and `BlinkCmpSource` resolve through `PmenuExtra`, each by a direct link; nothing resolves through `PmenuExtraSel` | `PmenuExtra` is `fg_dim`, `PmenuExtraSel` `fg_dim` on `selection`. Contrast of `fg_dim`: 4.77 on `selection`, 6.48 on `surface` (was `fg_muted`: 2.32 and 3.16) |
+| D3: commands and arguments in shell code | Adopted | The probe: `ls` and `grep` are `@function.call.bash`, `echo` and `cd` also `@function.builtin.bash`, `-la` and `/tmp` both `@variable.parameter.bash` | `@function.call.bash` is `accent_primary` (new group); `@function.builtin.bash` already was; `@variable.parameter.bash` is `fg` (was a pin on `parameter`) |
+| D4: Lua functions in tables | Accepted as they are | The probe, Round 15 | `callback = function()` is bold because the value is a function (`@function`), which fits "definitions are bold"; the lua_ls property token colours it `fg` |
+| C1: shell prompt and shell code differ | Recorded | SPEC's shell paragraph speaks of the prompt | Added to the known differences in the Round 13 entry. No SPEC edit |
+
+Consequences of D3, accepted:
+
+- Options are not dimmed in shell code: Treesitter gives an option and a path the same capture, so they cannot be told apart.
+- A call to a function the script defines itself is `accent_primary` too, since it is captured as a command like any other.
+
+The five open points of Round 15 are closed: Lua keys by D4; Python class names wait for the Architect's `:Inspect`, no change; the status line file name is `accent_primary` bold, no change; shell by D3; the blink.cmp Class and Struct icons are left as they are.
+
+Correction rows added: D2-extra (`PmenuExtra`, `PmenuExtraSel`), D3-shell (`@function.call.bash`, `@variable.parameter.bash`).
+
+The probe script now takes the colourscheme as a parameter, so the interim and directorate can be dumped from the same kind of session (files loaded, Explorer and picker open). The 85 groups that the Round 15 probe dump held and the older interim dump did not (snacks picker windows, Python syntax groups, the status line file name component) are compared once the Architect has run it under both.

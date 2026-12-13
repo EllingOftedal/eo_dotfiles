@@ -32,6 +32,7 @@ return function(p)
     ["@function.builtin"] = { fg = r.accent_primary, nocombine = true },
     ["@function.builtin.bash"] = { fg = r.accent_primary, nocombine = true },
     ["@function.call"] = { fg = r.syntax_function },
+    ["@function.call.bash"] = { fg = r.accent_primary },
     ["@function.macro"] = { fg = r.syntax_function },
     ["@function.method"] = { fg = r.syntax_function, bold = true },
     ["@function.method.call"] = { fg = r.syntax_function },
@@ -134,7 +135,7 @@ return function(p)
     ["@variable.member"] = { fg = r.fg },
     ["@variable.member.declaration"] = { fg = r.syntax_parameter, italic = true },
     ["@variable.parameter"] = { fg = r.syntax_parameter, italic = true },
-    ["@variable.parameter.bash"] = { fg = r.syntax_parameter },
+    ["@variable.parameter.bash"] = { fg = r.fg },
     ["@variable.parameter.builtin"] = { fg = r.syntax_builtin_var, italic = true },
     ["@variable.parameter.usage"] = { fg = r.syntax_parameter, nocombine = true },
   }
