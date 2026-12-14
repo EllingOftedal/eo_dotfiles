@@ -47,6 +47,24 @@ return {
         root_dir = function(bufnr, on_dir)
           on_dir(vim.fs.root(bufnr, { ".git" }))
         end,
+        -- Default to the project's own .venv, resolved per root so each git worktree
+        -- gets its own interpreter. An explicit python.pythonPath is left alone.
+        -- Settings are changed in place: the client keeps a reference to this table
+        -- from before before_init runs, so a replacement table never reaches the server.
+        before_init = function(_, config)
+          local root, settings = config.root_dir, config.settings
+          if not root or not settings then
+            return
+          end
+          settings.python = settings.python or {}
+          if settings.python.pythonPath ~= nil then
+            return
+          end
+          local rel = vim.fn.has("win32") == 1 and "/.venv/Scripts/python.exe" or "/.venv/bin/python"
+          if vim.uv.fs_stat(root .. rel) then
+            settings.python.pythonPath = root .. rel
+          end
+        end,
         settings = {
           python = {
             analysis = {
