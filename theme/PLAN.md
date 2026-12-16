@@ -1310,10 +1310,40 @@ python3 -B compare.py interim.tsv after.tsv --palette $R/nvim/.config/nvim/lua/t
 - Startup order (R17-2): `startup.tsv` (plugins load after the colourscheme, as at a real start) against `after.tsv` (directorate applied after every plugin has loaded, as in every earlier dump).
 - Reduced interim comparison (R17-3): the families the Round 16 entry promised: `SnacksPicker*`, the groups specific to Python (`@*.python` and the captures of `after/queries/python/highlights.scm`), and the status line file name component.
 
-Results: not run yet. To be filled in from the Architect's runs: the counts, every changed or unexplained group by name, and what was set aside as noise.
+Results (the Architect's runs, 2026-12-15; all three logs end with `done`):
+
+Startup order, `startup.tsv` (1573 groups) against `after.tsv` (1577): 1547 groups in both, 1539 the same.
+
+- Findings, 4 groups:
+  - `GrugFarResultsAddIndicator`, `GrugFarResultsChangeIndicator`, `GrugFarResultsRemoveIndicator`: only in the startup dump, with colours of grug-far's own that are not in the palette (a dark green and a red). grug-far sets them when it loads; a colourscheme applied afterwards clears them, which is why no earlier dump held them, the interim's included. Fixed in `groups/plugins/grug_far.lua`: `ok`, `info`, `error` (SPEC rule 6). Whether the scheme's values survive grug-far loading afterwards is not confirmed: the startup probe has to be run once more.
+  - `DressingSelectIdx`: at start-up a plugin links it to `Special`, so it is `number`; applied afterwards it is empty. Recorded, not changed: it follows the stage B row for `Special`.
+- Set aside as noise:
+  - lualine numbering. lualine numbers its component groups again when a colourscheme is applied, so the same components carry other numbers: `lualine_c_4_*` is `lualine_c_7_*`, `lualine_c_7_LV_ThemeStatusFileName_*` is `lualine_c_10_LV_ThemeStatusFileName_*`, `lualine_x_11` is `lualine_x_12`, `lualine_x_12_*` is `lualine_x_13_*`, `lualine_x_13_*` is `lualine_x_16_*` (7 modes each). Matched in order, every value is the same. The 7 `lualine_x_13_*` groups listed as "different" are this renumbering.
+  - `RenderMarkdownPadding`: empty, only in the startup dump.
+  - `escCsvCol1` to `escCsvCol8`: links to `csvCol*` made by a syntax file, only in the dump applied afterwards.
+- `TroubleTodo*`: all five present in both dumps, as links to `TroubleCount`, `TroubleFilename`, `TroublePos`, `TroubleSource`.
+- frontier in the dump applied afterwards: 21 groups, the 9 of `FRONTIER_GROUPS` and 12 editor-only groups of Round 15 (`BufferLineIndicatorSelected`, `GrugFarResultsCursorLineNo`, `NeogitCursorLineNr`, `SnacksPickerPickWinCurrent`, six `lualine_a_*`, two `lualine_transitional_lualine_a_*`). None outside.
+
+Reduced interim comparison, `interim.tsv` (1950 groups) against `after.tsv`: 161 groups in the families, 147 in both, 88 the same, 59 different, 0 unexplained. All 59 are `SnacksPicker*` groups that only link; each follows a row of the stage B table through its link:
+
+| Groups | Through | Row |
+|---|---|---|
+| 20: `SnacksPicker`, `Border`, `Title`, `Footer`, and the `Border`, `Title`, `Footer` and plain forms of `Box`, `Input`, `List`, `Preview` | `NormalFloat`, `FloatBorder`, `FloatTitle`, `FloatFooter`: background `bg_alt` instead of a catppuccin grey | B1 |
+| 15: `DiagnosticCode`, `GitDate`, `GitStatus`, `GitStatusCopied`, `GitStatusRenamed`, `Icon`, `IconEvent`, `KeymapLhs`, `Label`, `LspEnabled`, `ManPage`, `Special`, `Spinner`, `Time`, `UndoSaved` (`Label` goes through `SnacksPickerSpecial`) | `Special`: `number` instead of `parameter` | S |
+| 10: `FileType`, `GitDetached`, `GitStatusModified`, `GitStatusStaged`, `GitStatusUnmerged`, `LinkBroken`, `LspAttached`, `LspAttachedBuf`, `LspDisabled`, `LspUnavailable` | `Diagnostic*`: no italic | A2 |
+| 6: `Toggle` and its five forms | `DiagnosticVirtualTextInfo`: no italic, background the `diagnostic.info` tint | A2 |
+| 2: `ListCursorLine`, `PreviewCursorLine` | `Visual`: no bold | A1 |
+| 2: `Delim`, `IconArray` | `Delimiter`, `@punctuation.bracket`: `fg_dim` instead of a catppuccin grey | B2 |
+| 1: `Dimmed` | `Conceal`: `fg_muted` | B3 |
+| 1: `Match` | set by the scheme: `route` instead of `function` | C1 |
+| 1: `Code` | `@markup.raw` (fallback from `@markup.raw.markdown_inline`): `accent_secondary` | C6 |
+| 1: `Rule` | `@punctuation.special` (fallback from `@punctuation.special.markdown`): `fg_dim` | Sx |
+
+- Groups specific to Python: the same six groups in both dumps (`@constructor.python` and the five `after/queries` captures), all with the same values.
+- Status line file name: `accent_primary` bold on `bg_alt` in both; only the lualine number in the name differs (`lualine_c_7_LV_ThemeStatusFileName_*` against `lualine_c_10_LV_ThemeStatusFileName_*`).
 
 Checks by the Architect in the editor, results to be recorded here:
 
-- `rg -n "habamax|Could not load" ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/init.lua`: LazyVim falls back to another colourscheme if the configured one fails to load.
-- After a restart, `:lua =package.loaded.catppuccin ~= nil` prints `false`: catppuccin is not loaded under directorate. The probe log reports the same value after it has loaded every plugin, where `true` is expected and harmless.
-- `:Trouble todo` under directorate reported "No results", so the command works; the `TroubleTodo*` groups (links that trouble.nvim creates itself, absent from 2 of 5 directorate dumps) are judged low risk.
+- `rg -n "habamax|Could not load" ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/init.lua`: LazyVim falls back to another colourscheme if the configured one fails to load Not reported yet.
+- After a restart, `:lua =package.loaded.catppuccin ~= nil` printed `false` (2026-12-16): catppuccin is not loaded under directorate. The three probe logs report `true`, as expected: the probe loads every plugin.
+- `:Trouble todo` under directorate reported "No results", so the command works. The `TroubleTodo*` groups (links that trouble.nvim creates itself, absent from 2 of 5 earlier directorate dumps) are present in both dumps above.
