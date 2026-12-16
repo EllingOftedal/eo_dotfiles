@@ -1315,7 +1315,7 @@ Results (the Architect's runs, 2026-12-15; all three logs end with `done`):
 Startup order, `startup.tsv` (1573 groups) against `after.tsv` (1577): 1547 groups in both, 1539 the same.
 
 - Findings, 4 groups:
-  - `GrugFarResultsAddIndicator`, `GrugFarResultsChangeIndicator`, `GrugFarResultsRemoveIndicator`: only in the startup dump, with colours of grug-far's own that are not in the palette (a dark green and a red). grug-far sets them when it loads; a colourscheme applied afterwards clears them, which is why no earlier dump held them, the interim's included. Fixed in `groups/plugins/grug_far.lua`: `ok`, `info`, `error` (SPEC rule 6). Whether the scheme's values survive grug-far loading afterwards is not confirmed: the startup probe has to be run once more.
+  - `GrugFarResultsAddIndicator`, `GrugFarResultsChangeIndicator`, `GrugFarResultsRemoveIndicator`: only in the startup dump, with colours of grug-far's own that are not in the palette (a dark green and a red). grug-far sets them when it loads; a colourscheme applied afterwards clears them, which is why no earlier dump held them, the interim's included. Fixed in `groups/plugins/grug_far.lua`: `ok`, `info`, `error` (SPEC rule 6). Confirmed by a second startup dump (2026-12-16): the three groups carry `ok`, `info` and `error`, so the scheme's values survive grug-far loading afterwards.
   - `DressingSelectIdx`: at start-up a plugin links it to `Special`, so it is `number`; applied afterwards it is empty. Recorded, not changed: it follows the stage B row for `Special`.
 - Set aside as noise:
   - lualine numbering. lualine numbers its component groups again when a colourscheme is applied, so the same components carry other numbers: `lualine_c_4_*` is `lualine_c_7_*`, `lualine_c_7_LV_ThemeStatusFileName_*` is `lualine_c_10_LV_ThemeStatusFileName_*`, `lualine_x_11` is `lualine_x_12`, `lualine_x_12_*` is `lualine_x_13_*`, `lualine_x_13_*` is `lualine_x_16_*` (7 modes each). Matched in order, every value is the same. The 7 `lualine_x_13_*` groups listed as "different" are this renumbering.
@@ -1344,6 +1344,8 @@ Reduced interim comparison, `interim.tsv` (1950 groups) against `after.tsv`: 161
 
 Checks by the Architect in the editor, results to be recorded here:
 
-- `rg -n "habamax|Could not load" ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/init.lua`: LazyVim falls back to another colourscheme if the configured one fails to load Not reported yet.
+- `rg -n "habamax|Could not load" ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/init.lua`: LazyVim falls back to another colourscheme if the configured one fails to load. Confirmed (2026-12-16): line 258 holds the message "Could not load your colorscheme", line 261 applies `habamax`.
 - After a restart, `:lua =package.loaded.catppuccin ~= nil` printed `false` (2026-12-16): catppuccin is not loaded under directorate. The three probe logs report `true`, as expected: the probe loads every plugin.
 - `:Trouble todo` under directorate reported "No results", so the command works. The `TroubleTodo*` groups (links that trouble.nvim creates itself, absent from 2 of 5 earlier directorate dumps) are present in both dumps above.
+
+Step 4 is closed. Next is step 5, removing catppuccin, in its own step.
