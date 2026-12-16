@@ -1,6 +1,6 @@
 -- Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
 -- Template: theme/templates/nvim-palette.lua
--- Consumed by lua/theme/init.lua (catppuccin interim) and, later, the hand-written colourscheme.
+-- Consumed by the colourscheme (lua/theme/scheme.lua, lua/theme/groups/) and lua/theme/init.lua.
 return {
   name = "@@{theme_name}",
 
@@ -73,37 +73,5 @@ return {
     info = "@@{diagnostic_info}",
     hint = "@@{diagnostic_hint}",
     ok = "@@{diagnostic_ok}",
-  },
-
-  -- catppuccin `color_overrides`. The grey ramp is interpolated from the roles.
-  -- No slot is frontier: catppuccin spreads its hues over decoration, and frontier is
-  -- reserved for what is active now. It is applied by name in lua/theme/init.lua.
-  catppuccin = {
-    crust = "@@{ramp_00}",
-    mantle = "@@{ramp_01}",
-    base = "@@{ramp_02}",
-    surface0 = "@@{ramp_03}",
-    surface1 = "@@{ramp_04}",
-    surface2 = "@@{ramp_05}",
-    overlay0 = "@@{ramp_06}",
-    overlay1 = "@@{ramp_07}",
-    overlay2 = "@@{ramp_08}",
-    subtext0 = "@@{ramp_09}",
-    subtext1 = "@@{ramp_10}",
-    text = "@@{ramp_11}",
-    mauve = "@@{accent_primary}",
-    lavender = "@@{accent_primary}",
-    blue = "@@{syntax_function}",
-    sapphire = "@@{syntax_function}",
-    sky = "@@{fg_dim}",
-    teal = "@@{hint}",
-    green = "@@{ok}",
-    yellow = "@@{warn}",
-    red = "@@{error}",
-    maroon = "@@{syntax_parameter}",
-    peach = "@@{syntax_number}",
-    pink = "@@{ansi_5}",
-    rosewater = "@@{accent_secondary}",
-    flamingo = "@@{accent_secondary}",
   },
 }

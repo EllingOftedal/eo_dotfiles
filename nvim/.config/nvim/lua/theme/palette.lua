@@ -1,6 +1,6 @@
 -- Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
 -- Template: theme/templates/nvim-palette.lua
--- Consumed by lua/theme/init.lua (catppuccin interim) and, later, the hand-written colourscheme.
+-- Consumed by the colourscheme (lua/theme/scheme.lua, lua/theme/groups/) and lua/theme/init.lua.
 return {
   name = "directorate-sodium",
 
@@ -73,37 +73,5 @@ return {
     info = "#191e23",
     hint = "#191f1d",
     ok = "#1a221a",
-  },
-
-  -- catppuccin `color_overrides`. The grey ramp is interpolated from the roles.
-  -- No slot is frontier: catppuccin spreads its hues over decoration, and frontier is
-  -- reserved for what is active now. It is applied by name in lua/theme/init.lua.
-  catppuccin = {
-    crust = "#070c0a",
-    mantle = "#090f0d",
-    base = "#0b1210",
-    surface0 = "#13201b",
-    surface1 = "#22352e",
-    surface2 = "#3d524a",
-    overlay0 = "#5a7068",
-    overlay1 = "#6b8279",
-    overlay2 = "#7d948a",
-    subtext0 = "#8fa69c",
-    subtext1 = "#a8bfb4",
-    text = "#c2d8cc",
-    mauve = "#5fd3a6",
-    lavender = "#5fd3a6",
-    blue = "#72c4ff",
-    sapphire = "#72c4ff",
-    sky = "#8fa69c",
-    teal = "#8fa69c",
-    green = "#9ccf7a",
-    yellow = "#e8c547",
-    red = "#e0574f",
-    maroon = "#cc9fda",
-    peach = "#ea9b9b",
-    pink = "#cc9fda",
-    rosewater = "#c2b280",
-    flamingo = "#c2b280",
   },
 }

@@ -1,15 +1,9 @@
 -- Colours come from the Directorate palette (lua/theme/palette.lua, generated from
--- theme/palette.toml in the dotfiles repo). The colourscheme is named in lua/theme/init.lua:
--- `directorate` (colors/directorate.lua), or the catppuccin interim, whose mocha flavour is
--- overridden slot by slot with role-specific groups pinned in lua/theme/init.lua.
+-- theme/palette.toml in the dotfiles repo). The colourscheme is `directorate`
+-- (colors/directorate.lua); its name is written once, in lua/theme/init.lua.
 return {
-  {
-    "catppuccin/nvim",
-    name = "catppuccin",
-    opts = function(_, opts)
-      return vim.tbl_deep_extend("force", opts or {}, require("theme").catppuccin_opts())
-    end,
-  },
+  -- LazyVim ships a spec for catppuccin. Nothing here uses it, so it is switched off.
+  { "catppuccin/nvim", name = "catppuccin", enabled = false },
   {
     "LazyVim/LazyVim",
     opts = function(_, opts)

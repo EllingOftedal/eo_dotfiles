@@ -1,4 +1,4 @@
-"""Colours derived from the roles: terminal colours, a grey ramp, diff and diagnostic tints.
+"""Colours derived from the roles: terminal colours, diff and diagnostic tints.
 
 Derivation happens last and never feeds back into the palette.
 """
@@ -24,8 +24,6 @@ DERIVATION_SOURCE_ROLES: frozenset[str] = frozenset(
     {
         *ANSI_NORMAL_SOURCE_ROLES,
         "bg",
-        "bg_alt",
-        "line",
         "fg_muted",
         "fg_dim",
         "ok",
@@ -57,32 +55,6 @@ def derive_ansi_colours(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
             hex_colour=ansi_colours[f"ansi_{slot}"], amount=BRIGHT_LIGHTNESS_SHIFT
         )
     return ansi_colours
-
-
-def derive_grey_ramp(*, roles: dict[str, HexColour]) -> dict[str, HexColour]:
-    """Derive a 12-step neutral ramp, darkest first, as `ramp_00` to `ramp_11`.
-
-    What: seven steps are roles; five are Lab interpolations between neighbouring roles.
-    How: `bg_alt`, mix, `bg`, `surface`, `line`, mix, `fg_muted`, two mixes, `fg_dim`,
-    mix, `fg`.
-    Why: schemes with a fixed grey scale (catppuccin's crust to text) need more neutral
-    steps than the palette defines, and interpolating keeps them between the roles.
-    """
-    ramp_steps = [
-        roles["bg_alt"],
-        mix_in_lab(start=roles["bg_alt"], end=roles["bg"], fraction=0.5),
-        roles["bg"],
-        roles["surface"],
-        roles["line"],
-        mix_in_lab(start=roles["line"], end=roles["fg_muted"], fraction=0.5),
-        roles["fg_muted"],
-        mix_in_lab(start=roles["fg_muted"], end=roles["fg_dim"], fraction=1 / 3),
-        mix_in_lab(start=roles["fg_muted"], end=roles["fg_dim"], fraction=2 / 3),
-        roles["fg_dim"],
-        mix_in_lab(start=roles["fg_dim"], end=roles["fg"], fraction=0.5),
-        roles["fg"],
-    ]
-    return {f"ramp_{step:02d}": colour for step, colour in enumerate(ramp_steps)}
 
 
 DIFF_TINT_FRACTION = 0.18

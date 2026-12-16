@@ -1,12 +1,16 @@
--- neogit: highlight groups by role.
+-- neogit: highlight groups by role. Group names are from neogit's lua/neogit/lib/hl.lua.
+-- Status roles appear only where git reports a status (added, changed, removed, conflict,
+-- signature); the branch, remote, tag and counts are labels, not statuses.
 -- Colours are named by role (theme/SPEC.md); the values come from lua/theme/palette.lua.
 return function(p)
   local r, d = p.roles, p.diff
   return {
+    -- The item an operation is at right now (rebase step, bisect position): active now.
     NeogitActiveItem = { fg = r.bg, bg = r.frontier, bold = true },
     NeogitBranch = { fg = r.route, bold = true },
     NeogitBranchHead = { fg = r.route, bold = true, underline = true },
     NeogitChangeAdded = { fg = r.ok, bold = true },
+    -- Staged entries (`*staged`) are committed to the index: route (theme/SPEC.md, rule 6).
     NeogitChangeAstaged = { fg = r.route },
     NeogitChangeBothModified = { fg = r.warn, bold = true },
     NeogitChangeCopied = { fg = r.info, bold = true },
@@ -43,6 +47,8 @@ return function(p)
     NeogitFloatHeader = { fg = r.fg_dim, bg = r.bg_alt, bold = true },
     NeogitFloatHeaderHighlight = { fg = r.accent_primary, bg = r.surface, bold = true },
     NeogitFold = {},
+    -- Log graph lanes only need to differ from each other, so none uses a status role or
+    -- frontier. "Red", "Yellow" and "Orange" are neogit's lane names, not meanings.
     NeogitGraphAuthor = { fg = r.fg_dim },
     NeogitGraphBlue = { fg = r.syntax_function },
     NeogitGraphBoldBlue = { fg = r.syntax_function, bold = true },
