@@ -77,6 +77,37 @@ file:write(vim.json.encode(result))
 file:close()
 """
 
+# `:ThemeReload` on directorate: a palette that was rendered again takes effect, and the
+# catppuccin interim is not touched. The changed palette stands in for a re-rendered file:
+# `require` looks in package.preload once package.loaded has been cleared. The default is
+# set here, so the test also holds while the default is rolled back to the interim.
+RELOAD_LUA = """
+vim.opt.runtimepath:prepend(vim.env.THEME_TEST_CONFIG)
+local theme = require("theme")
+theme.colorscheme = "directorate"
+vim.cmd.colorscheme("directorate")
+local function normal_background()
+  return ("#%06x"):format(vim.api.nvim_get_hl(0, { name = "Normal" }).bg)
+end
+local before = normal_background()
+local changed = vim.deepcopy(require("theme.palette"))
+changed.roles.bg = changed.roles.frontier
+package.preload["theme.palette"] = function()
+  return changed
+end
+theme.reload()
+local result = {
+  colors_name = vim.g.colors_name,
+  before = before,
+  after = normal_background(),
+  lualine_fill = theme.lualine_theme().normal.a.fg,
+  catppuccin_loaded = package.loaded.catppuccin ~= nil,
+}
+local file = assert(io.open(vim.env.THEME_TEST_OUTPUT, "w"))
+file:write(vim.json.encode(result))
+file:close()
+"""
+
 
 def palette_tables(*, palette_text: str) -> dict[str, dict[str, str]]:
     """Read the named colours of each table in the generated palette.lua.
@@ -98,20 +129,18 @@ def palette_tables(*, palette_text: str) -> dict[str, dict[str, str]]:
     return tables
 
 
-def load_colourscheme() -> dict[str, object]:
-    """Load the colourscheme in a clean Neovim and return what it set.
+def run_in_clean_neovim(*, script: str) -> dict[str, object]:
+    """Run a Lua script in a clean, headless Neovim and return the JSON it wrote.
 
-    What: returns `colors_name`, every group with the spec given to `nvim_set_hl`
-    (`groups`), and the colours of every existing group with links followed (`resolved`).
-    How: a recorder script wraps `nvim_set_hl`, applies the colourscheme and writes JSON.
-    Why: the calls show the values as written, before Neovim resolves links or fills in
-    defaults; the resolved colours show what a group that only links ends up carrying.
+    What: the script finds this repo's Neovim config in `THEME_TEST_CONFIG` and writes its
+    result as JSON to the path in `THEME_TEST_OUTPUT`.
+    How: no user config and no plugins; every path Neovim writes to is a temporary directory.
     """
     with tempfile.TemporaryDirectory() as scratch:
         scratch_path = Path(scratch)
-        recorder_path = scratch_path / "recorder.lua"
-        output_path = scratch_path / "groups.json"
-        recorder_path.write_text(RECORDER_LUA, encoding="utf-8")
+        recorder_path = scratch_path / "script.lua"
+        output_path = scratch_path / "result.json"
+        recorder_path.write_text(script, encoding="utf-8")
         environment = {
             **os.environ,
             "NVIM_LOG_FILE": str(scratch_path / "nvim.log"),
@@ -133,8 +162,20 @@ def load_colourscheme() -> dict[str, object]:
             check=False,
         )
         if completed.returncode != 0 or not output_path.exists():
-            raise AssertionError(f"the colourscheme did not load:\n{completed.stderr}")
+            raise AssertionError(f"the Neovim script failed:\n{completed.stderr}")
         return json.loads(output_path.read_text(encoding="utf-8"))
+
+
+def load_colourscheme() -> dict[str, object]:
+    """Load the colourscheme in a clean Neovim and return what it set.
+
+    What: returns `colors_name`, every group with the spec given to `nvim_set_hl`
+    (`groups`), and the colours of every existing group with links followed (`resolved`).
+    How: a recorder script wraps `nvim_set_hl`, applies the colourscheme and writes JSON.
+    Why: the calls show the values as written, before Neovim resolves links or fills in
+    defaults; the resolved colours show what a group that only links ends up carrying.
+    """
+    return run_in_clean_neovim(script=RECORDER_LUA)
 
 
 @unittest.skipUnless(shutil.which("nvim"), "Neovim is not installed")
@@ -195,6 +236,21 @@ class ColourschemeTests(unittest.TestCase):
                     continue
                 with self.subTest(file=str(path.relative_to(NVIM_CONFIG))):
                     self.assertEqual(HEX_COLOUR.findall(path.read_text(encoding="utf-8")), [])
+
+
+@unittest.skipUnless(shutil.which("nvim"), "Neovim is not installed")
+class ReloadTests(unittest.TestCase):
+    """`:ThemeReload` with directorate as the colourscheme."""
+
+    def test_reload_applies_a_changed_palette_without_catppuccin(self) -> None:
+        """A changed `bg` reaches `Normal` and the lualine theme; catppuccin stays unloaded."""
+        roles = palette_tables(palette_text=PALETTE_PATH.read_text(encoding="utf-8"))["roles"]
+        result = run_in_clean_neovim(script=RELOAD_LUA)
+        self.assertEqual(result["colors_name"], "directorate")
+        self.assertEqual(result["before"], roles["bg"])
+        self.assertEqual(result["after"], roles["frontier"])
+        self.assertEqual(str(result["lualine_fill"]).lower(), roles["frontier"])
+        self.assertIs(result["catppuccin_loaded"], False)
 
 
 if __name__ == "__main__":

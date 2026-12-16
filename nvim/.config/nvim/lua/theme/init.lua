@@ -1,4 +1,5 @@
--- Directorate theme glue for the catppuccin interim.
+-- Directorate theme glue: the default colourscheme's name, the lualine and bufferline
+-- colours, `:ThemeReload`, and the catppuccin interim that the default can fall back to.
 --
 -- Colours come from lua/theme/palette.lua, which is generated from theme/palette.toml in the
 -- dotfiles repo. This file is hand-written: it maps roles to highlight groups.
@@ -10,9 +11,13 @@
 
 local M = {}
 
--- Neovim 0.12 ships its own `catppuccin` colourscheme (stock colours, $VIMRUNTIME/colors),
--- and `:colorscheme catppuccin` loads that one. The plugin's scheme must be named by flavour.
-M.colorscheme = "catppuccin-mocha"
+-- The colourscheme LazyVim applies at start-up and `:ThemeReload` re-applies:
+--   "directorate"       colors/directorate.lua, groups defined in lua/theme/groups/
+--   "catppuccin-mocha"  the interim, pinned by M.highlights() below. Going back to it is
+--                       this one line.
+-- Not "catppuccin": Neovim 0.12 ships its own colourscheme of that name (stock colours,
+-- $VIMRUNTIME/colors). The plugin's scheme must be named by flavour.
+M.colorscheme = "directorate"
 
 local function palette()
   return require("theme.palette")
@@ -202,7 +207,7 @@ function M.highlights()
 
   -- Parameter usages inside a function body: mauve italic everywhere (true) or plain fg so
   -- only definitions and keyword-argument names stand out (false, the default).
-  -- Compare on screen with :ThemeToggleParameterUsages.
+  -- Nothing sets the variable any more: the command that toggled it is removed.
   if vim.g.directorate_parameter_usages then
     groups["@lsp.type.parameter"] = { fg = r.syntax_parameter, style = { "italic" } }
   else
@@ -441,8 +446,20 @@ function M.set_terminal_colours()
 end
 
 --- Re-read the generated palette and re-apply everything. Bound to `:ThemeReload`.
+--- The path follows M.colorscheme; directorate does not touch catppuccin.
 function M.reload()
   package.loaded["theme.palette"] = nil
+  if M.colorscheme == "directorate" then
+    -- Group files are read again too, so an edit to one shows without a restart.
+    for name in pairs(package.loaded) do
+      if name == "theme.scheme" or vim.startswith(name, "theme.groups.") then
+        package.loaded[name] = nil
+      end
+    end
+    M.lualine_theme()
+    vim.cmd.colorscheme(M.colorscheme)
+    return
+  end
   M.lualine_theme()
   local catppuccin = require("catppuccin")
   catppuccin.setup(M.catppuccin_opts())

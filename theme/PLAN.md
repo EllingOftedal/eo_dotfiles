@@ -1070,7 +1070,7 @@ Finding that shaped the method: the compiled catppuccin file (`~/.cache/nvim/cat
 | R13-3: set every plugin group, no lookup in lazy.nvim | Adopted | — | `lua/theme/scheme.lua` requires a fixed list of modules; nothing reads `lazy.core.config`. Files exist for the 14 plugins in `lazy-lock.json` that the interim colours directly |
 | R13-4: compare with links followed and without; ignore cterm | Adopted | Run in the sandbox, see below | The editor dump script for the Architect is in the scratch directory; it prints group counts per prefix so a missing `lualine*` or `BufferLine*` shows |
 | R13-5: the test leaves no files | Adopted | The stray `nvim.log` in the repo root came from the implementer's first headless runs (working directory was the repo) | `theme/tests/test_nvim_scheme.py` points `NVIM_LOG_FILE` and the four XDG directories at a temporary directory, runs `nvim --clean -n -i NONE`, and is skipped without Neovim |
-| R13-6: `:ThemeReload` chooses its path from `M.colorscheme` | Deferred | — | The step that switches the default |
+| R13-6: `:ThemeReload` chooses its path from `M.colorscheme` | Adopted in step 4 (Round 17) | `init.lua` `M.reload()` | See the Round 17 entry |
 | Stage A exception: 19 groups with blended colours take stage B values | Adopted | The 19 are the only groups whose colour is not a palette value, among the groups carried | `MatchParen`, `QuickFixLine`: `selection`. `GitSigns*Inline`: `diff.*_strong`. `LspInlayHint`: no background. `NoiceFormatProgressDone` `line`, `...Todo` `surface`. `RenderMarkdownH*Bg`: `surface`. `DiagnosticVirtualText*`: per-status tints |
 | Per-status diagnostic tints, derived like the diff tints | Adopted | Read `theme/derive.py`; `render --dry-run` shows `palette.lua` as the only output that changes | `derive_diagnostic_tints` (`bg` mixed 10 % towards each status role in Lab). catppuccin mixed 9.5 % in sRGB, and took `info` and `ok` from grey; against its values the new `error` tint is ΔE 0.8 and `warn` 3.0 |
 | Special family takes `number` | Adopted for stage B | Measured `number` against `string` 27.26, `string_doc` 27.63, `fg` 37.38; no fallback needed | `@variable.parameter.builtin`, `NvimStringSpecial` and `NvimRegister` are not set by catppuccin: they reach `Special` through Neovim's default links |
@@ -1266,3 +1266,54 @@ The five open points of Round 15 are closed: Lua keys by D4; Python class names 
 Correction rows added: D2-extra (`PmenuExtra`, `PmenuExtraSel`), D3-shell (`@function.call.bash`, `@variable.parameter.bash`).
 
 The probe script now takes the colourscheme as a parameter, so the interim and directorate can be dumped from the same kind of session (files loaded, Explorer and picker open). The 85 groups that the Round 15 probe dump held and the older interim dump did not (snacks picker windows, Python syntax groups, the status line file name component) are compared once the Architect has run it under both.
+
+### Round 17 (M8 step 4, 2026-12-15): directorate becomes the default
+
+Branch `feature/nvim-directorate-default`. catppuccin stays installed and loadable; removing it is step 5.
+
+| Point | Answer | Checked | Result |
+|---|---|---|---|
+| R13-6: `:ThemeReload` chooses its path from `M.colorscheme` | Adopted | `scheme.load()` already clears and re-reads `theme.palette`; `M.reload()` clears it before `M.lualine_theme()` runs, on both paths | On directorate: no catppuccin setup or compile; `theme.scheme` and every `theme.groups.*` are cleared from `package.loaded`, the lualine theme is rebuilt in place, the colourscheme is applied. On `catppuccin-mocha`: the code as it was |
+| R17-1: the reload test checks a changed palette, and holds after a rollback | Adopted | `require` reads `package.preload` once `package.loaded` is cleared: the test passes, and `before` equals `bg` while `after` equals the changed value | `ReloadTests` in `theme/tests/test_nvim_scheme.py`: sets `M.colorscheme` itself, preloads a palette whose `bg` is `frontier`, calls `reload()`, and asserts `Normal`'s background, the lualine mode block's text colour, `colors_name`, and that `package.loaded.catppuccin` is nil |
+| R17-2: startup-order comparison is required to close step 4 | Adopted | Cannot be run in the sandbox (plugin sources are not readable) | Probe and commands below; the Architect runs them |
+| R17-3: reduced interim comparison (D3 (a)) | Adopted | As R17-2 | Same probe, families named below |
+| D1: leftover toggle code in `M.highlights()` | (a), the implementer's recommendation; the Architect left it open | `init.lua:133`, `:206` read variables nothing sets | The code stays until step 5; the comment that named the removed command is corrected |
+| History lines that mention the toggle commands | Left as history | — | The commands are removed in this step, see below |
+
+Changes:
+
+- `lua/theme/init.lua`: `M.colorscheme = "directorate"`. Going back to the interim is this one line (`"catppuccin-mocha"`). `M.reload()` as in the table.
+- `lua/plugins/colorscheme.lua`: LazyVim's `colorscheme` is read from `require("theme").colorscheme`.
+- `lua/config/autocmds.lua`: `:ThemeToggleParameterUsages` and `:ThemeToggleFieldItalics` are removed. They only acted on the interim, and directorate does not carry the two variants. `:ThemeReload` and both `set_terminal_colours` calls stay.
+- Not changed: `bufferline.lua`, `explorer.lua`, `M.highlights()`, `M.catppuccin_opts()`, the catppuccin plugin spec. The bufferline still needs a restart after a palette change.
+
+One correction row that Round 16 left out: `SnacksImageMath` is `number`. snacks copies the colour of `Special` into it, so it follows the stage B change of `Special`.
+
+#### Probes
+
+Scratch directories have not survived between sessions, so the scripts are described here well enough to write again.
+
+- `probe.lua`, run as `nvim --headless "+luafile probe.lua"`: loads every lazy.nvim plugin and fires `User VeryLazy`; applies `THEME_DUMP_SCHEME` if it is set, otherwise keeps the colourscheme the config applied at start-up; opens a Python file; draws the status line and buffer line; opens the Explorer and the file picker; writes one line per group to `THEME_DUMP_OUT` (name, definition as set, definition with links followed) and one line per step to `THEME_DUMP_OUT.log`. It ends by killing itself, so the shell prints `Killed`; the run succeeded if the log ends with `done`.
+- `compare.py A B --palette palette.lua [--only REGEX] [--frontier-test test_nvim_scheme.py]`: lists the groups in both dumps whose values differ, the groups in one dump only, and (with `--frontier-test`) every group of B that carries `frontier`, checked against `FRONTIER_GROUPS` and the editor-only groups of Round 15.
+
+Commands, with `S` the scratch directory and `R` the repository:
+
+```
+cd "$S"
+THEME_DUMP_OUT=$S/startup.tsv THEME_DUMP_FILE=$S/sample.py timeout -s KILL 120 nvim --headless "+luafile $S/probe.lua" </dev/null
+THEME_DUMP_OUT=$S/after.tsv THEME_DUMP_SCHEME=directorate THEME_DUMP_FILE=$S/sample.py timeout -s KILL 120 nvim --headless "+luafile $S/probe.lua" </dev/null
+THEME_DUMP_OUT=$S/interim.tsv THEME_DUMP_SCHEME=catppuccin-mocha THEME_DUMP_FILE=$S/sample.py timeout -s KILL 120 nvim --headless "+luafile $S/probe.lua" </dev/null
+python3 -B compare.py startup.tsv after.tsv --palette $R/nvim/.config/nvim/lua/theme/palette.lua --frontier-test $R/theme/tests/test_nvim_scheme.py
+python3 -B compare.py interim.tsv after.tsv --palette $R/nvim/.config/nvim/lua/theme/palette.lua --only '^SnacksPicker|\.python$|^@(type\.definition|variable\.member\.declaration|variable\.parameter\.usage|variable\.builtin|type\.builtin)$|ThemeStatusFileName'
+```
+
+- Startup order (R17-2): `startup.tsv` (plugins load after the colourscheme, as at a real start) against `after.tsv` (directorate applied after every plugin has loaded, as in every earlier dump).
+- Reduced interim comparison (R17-3): the families the Round 16 entry promised: `SnacksPicker*`, the groups specific to Python (`@*.python` and the captures of `after/queries/python/highlights.scm`), and the status line file name component.
+
+Results: not run yet. To be filled in from the Architect's runs: the counts, every changed or unexplained group by name, and what was set aside as noise.
+
+Checks by the Architect in the editor, results to be recorded here:
+
+- `rg -n "habamax|Could not load" ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/init.lua`: LazyVim falls back to another colourscheme if the configured one fails to load.
+- After a restart, `:lua =package.loaded.catppuccin ~= nil` prints `false`: catppuccin is not loaded under directorate. The probe log reports the same value after it has loaded every plugin, where `true` is expected and harmless.
+- `:Trouble todo` under directorate reported "No results", so the command works; the `TroubleTodo*` groups (links that trouble.nvim creates itself, absent from 2 of 5 directorate dumps) are judged low risk.
