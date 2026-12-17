@@ -40,6 +40,13 @@ function M.groups(palette)
   return groups
 end
 
+--- Terminal buffers use the same 16 colours as the terminal emulator.
+function M.set_terminal_colours(palette)
+  for index, colour in ipairs(palette.ansi) do
+    vim.g["terminal_color_" .. (index - 1)] = colour
+  end
+end
+
 --- Set every group. The palette is read again each time, so a re-rendered palette.lua
 --- takes effect on the next `:colorscheme directorate`.
 function M.load()
@@ -49,9 +56,7 @@ function M.load()
   for name, spec in pairs(M.groups(palette)) do
     vim.api.nvim_set_hl(0, name, spec)
   end
-  for index, colour in ipairs(palette.ansi) do
-    vim.g["terminal_color_" .. (index - 1)] = colour
-  end
+  M.set_terminal_colours(palette)
 end
 
 return M

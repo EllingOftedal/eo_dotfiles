@@ -11,7 +11,6 @@ from theme.derive import (
     derive_ansi_colours,
     derive_diagnostic_tints,
     derive_diff_tints,
-    derive_grey_ramp,
 )
 from theme.palette import load_palette
 from theme.render import (
@@ -46,14 +45,6 @@ class DerivationTests(unittest.TestCase):
     def test_ansi_eight_is_between_muted_and_dim(self) -> None:
         """Slot 8 is the documented midpoint value for the shipped palette."""
         self.assertEqual(derive_ansi_colours(roles=load_palette().roles)["ansi_8"], "#748b82")
-
-    def test_grey_ramp_has_twelve_steps_from_bg_alt_to_fg(self) -> None:
-        """The ramp starts at bg_alt, ends at fg and has twelve steps."""
-        roles = load_palette().roles
-        ramp = derive_grey_ramp(roles=roles)
-        self.assertEqual(len(ramp), 12)
-        self.assertEqual(ramp["ramp_00"], roles["bg_alt"])
-        self.assertEqual(ramp["ramp_11"], roles["fg"])
 
     def test_text_stays_readable_on_diff_tints(self) -> None:
         """fg keeps at least 4.5:1 on every diff background, including the strong ones."""

@@ -12,7 +12,6 @@ from theme.derive import (
     derive_ansi_colours,
     derive_diagnostic_tints,
     derive_diff_tints,
-    derive_grey_ramp,
 )
 from theme.palette import Palette, load_palette
 from theme.reload import (
@@ -57,7 +56,6 @@ def derive_colours(*, palette: Palette) -> dict[str, HexColour]:
     return {
         **palette.roles,
         **derive_ansi_colours(roles=palette.roles),
-        **derive_grey_ramp(roles=palette.roles),
         **derive_diff_tints(roles=palette.roles),
         **derive_diagnostic_tints(roles=palette.roles),
     }

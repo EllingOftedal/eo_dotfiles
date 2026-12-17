@@ -3,6 +3,8 @@
 return function(p)
   local r = p.roles
   return {
+    -- Decorators (name and `@`); their arguments keep their own roles. `nocombine`: an
+    -- upper-case decorator is also captured as @constructor.
     ["@attribute"] = { fg = r.accent_primary, nocombine = true },
     ["@attribute.builtin"] = { fg = r.accent_primary, nocombine = true },
     ["@attribute.c_sharp"] = { fg = r.accent_primary },
@@ -29,6 +31,10 @@ return function(p)
     ["@diff.minus"] = { link = "diffRemoved" },
     ["@diff.plus"] = { link = "diffAdded" },
     ["@function"] = { fg = r.syntax_function, bold = true },
+    -- Builtin functions are vocabulary: mint, upright, not bold.
+    -- `str(...)`, `float(...)` are captured as @type.builtin first, then as @function.builtin.
+    -- Neovim merges the styles of stacked captures, so the builtin-type italic would leak
+    -- into the call. `nocombine` makes this group replace what is below it.
     ["@function.builtin"] = { fg = r.accent_primary, nocombine = true },
     ["@function.builtin.bash"] = { fg = r.accent_primary, nocombine = true },
     ["@function.call"] = { fg = r.syntax_function },
@@ -125,6 +131,7 @@ return function(p)
     ["@tag.builtin"] = { fg = r.syntax_keyword },
     ["@tag.delimiter"] = { fg = r.fg_dim },
     ["@type"] = { fg = r.syntax_type },
+    -- Names the language provides recede; names defined in the code stand out.
     ["@type.builtin"] = { fg = r.syntax_builtin_var, italic = true },
     ["@type.css"] = { fg = r.accent_primary },
     ["@type.definition"] = { fg = r.syntax_type, bold = true },
@@ -133,10 +140,14 @@ return function(p)
     ["@variable"] = { fg = r.fg },
     ["@variable.builtin"] = { fg = r.syntax_builtin_var, italic = true },
     ["@variable.member"] = { fg = r.fg },
+    -- Annotated fields in a class body (after/queries/python/highlights.scm). With kw_only
+    -- dataclasses each field is the keyword written at call sites, so it shares that colour.
     ["@variable.member.declaration"] = { fg = r.syntax_parameter, italic = true },
     ["@variable.parameter"] = { fg = r.syntax_parameter, italic = true },
     ["@variable.parameter.bash"] = { fg = r.fg },
     ["@variable.parameter.builtin"] = { fg = r.syntax_builtin_var, italic = true },
+    -- Keyword names at call sites (after/queries/python/highlights.scm). `nocombine` stops the
+    -- italic of the @variable.parameter capture underneath from showing through.
     ["@variable.parameter.usage"] = { fg = r.syntax_parameter, nocombine = true },
   }
 end

@@ -1,10 +1,12 @@
 -- LSP: semantic tokens (priority 125 and up, so they outrank Treesitter), references,
--- inlay hints and code lenses.
+-- inlay hints and code lenses. Because the tokens outrank Treesitter, the same roles are set
+-- here; the `declaration` and `definition` modifiers carry the bold and the italic.
 -- Colours are named by role (theme/SPEC.md); the values come from lua/theme/palette.lua.
 return function(p)
   local r = p.roles
   return {
     ["@lsp.type.class"] = { fg = r.syntax_type },
+    -- self/cls must never look like a status colour. basedpyright has dedicated token types.
     ["@lsp.type.clsParameter"] = { fg = r.syntax_builtin_var, italic = true },
     ["@lsp.type.decorator"] = { fg = r.accent_primary },
     ["@lsp.type.enum"] = { fg = r.syntax_type },
@@ -13,6 +15,8 @@ return function(p)
     ["@lsp.type.interface"] = { fg = r.syntax_type },
     ["@lsp.type.method"] = { fg = r.syntax_function },
     ["@lsp.type.namespace"] = { fg = r.fg_dim },
+    -- Parameter usages inside a function body are plain: only definitions and
+    -- keyword-argument names stand out.
     ["@lsp.type.parameter"] = { fg = r.fg },
     ["@lsp.type.property"] = { fg = r.fg },
     ["@lsp.type.selfParameter"] = { fg = r.syntax_builtin_var, italic = true },
@@ -31,8 +35,9 @@ return function(p)
     ["@lsp.typemod.method.definition"] = { fg = r.syntax_function, bold = true },
     ["@lsp.typemod.parameter.declaration"] = { fg = r.syntax_parameter, italic = true },
     ["@lsp.typemod.parameter.definition"] = { fg = r.syntax_parameter, italic = true },
+    -- Library globals as lua_ls reports them (`vim`): language-provided, so they recede.
     ["@lsp.typemod.variable.defaultLibrary"] = { fg = r.syntax_builtin_var, italic = true },
-    ["@lsp.typemod.variable.readonly"] = { fg = r.syntax_number },
+    ["@lsp.typemod.variable.readonly"] = { fg = r.syntax_number }, -- ALL_CAPS constants
     LspCodeLens = { fg = r.fg_muted },
     LspCodeLensSeparator = { link = "LspCodeLens" },
     LspInfoBorder = { link = "FloatBorder" },
