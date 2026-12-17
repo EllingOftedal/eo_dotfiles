@@ -102,18 +102,25 @@ def load_targets(*, registry_path: Path = DEFAULT_REGISTRY_PATH) -> list[Target]
     ]
 
 
-def build_context(*, theme_name: str, colours: dict[str, HexColour]) -> dict[str, str]:
+def build_context(
+    *, theme_name: str, colours: dict[str, HexColour], font_family: str, font_size: float
+) -> dict[str, str]:
     """Build the substitution context for templates.
 
     What: every colour as `role` (`#rrggbb`), `role_hex` (`rrggbb`), `role_rgb`
     (`r, g, b` in decimal), `role_sgr` (`38;2;r;g;b`, the terminal escape parameters for
     a truecolour foreground) and one decimal channel each as `role_red`, `role_green`
-    and `role_blue`, plus `theme_name`.
+    and `role_blue`, plus `theme_name`, `font_family` and `font_size` (points; a whole
+    number is written without a decimal point).
     How: `colours` holds the palette roles and the derived colours in one namespace.
     Why: apps disagree on colour syntax; offering the formats here keeps the choice of
     format in each template, next to the app's own syntax.
     """
-    context = {"theme_name": theme_name}
+    context = {
+        "theme_name": theme_name,
+        "font_family": font_family,
+        "font_size": f"{font_size:g}",
+    }
     for colour_name, hex_colour in sorted(colours.items()):
         red, green, blue = hex_to_rgb_bytes(hex_colour)
         context[colour_name] = hex_colour

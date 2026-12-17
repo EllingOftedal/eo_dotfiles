@@ -1,5 +1,10 @@
 /* Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit. */
 /* Template: theme/templates/waybar-theme.css. Imported by style.css, which holds the layout. */
+/* The one font of the bar ([typography] in the palette); style.css sets no font. */
+* {
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 12pt;
+}
 @define-color bg #0b1210;
 @define-color bg_alt #070c0a;
 @define-color surface #13201b;

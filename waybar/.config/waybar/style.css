@@ -1,140 +1,126 @@
-/* Layout and role usage. The colour values live in theme.css, which is rendered from
-   theme/palette.toml; refer to colours by role name (@frontier), never by value. */
+/* Layout and role usage. The colour values and the font live in theme.css, which is
+   rendered from theme/palette.toml; refer to colours by role name (@frontier), never by
+   value, and set no font here. */
 @import "theme.css";
-
-* {
-    /* `otf-font-awesome` is required to be installed for icons */
-    font-family: FontAwesome, Roboto, Helvetica, Arial, sans-serif;
-    font-size: 13px;
-}
 
 window#waybar {
     background-color: @bg_alt;
     border-bottom: 1px solid @line;
     color: @fg_dim;
-    transition-property: background-color;
-    transition-duration: .5s;
 }
 
 window#waybar.hidden {
     opacity: 0.2;
 }
 
-button {
-    /* Use box-shadow instead of border so the text isn't offset */
-    box-shadow: inset 0 -2px transparent;
-    /* Avoid rounded borders under each button name */
-    border: none;
-    border-radius: 0;
-}
-
-/* https://github.com/Alexays/Waybar/wiki/FAQ#the-workspace-buttons-have-a-strange-hover-effect */
-button:hover {
-    background: inherit;
-    box-shadow: inset 0 -2px @line;
-}
-
 /* Workspace nodes are drawn by scripts/niri_nodes.py as Pango markup, which carries its
    own colours (nodes-palette.toml). Only spacing is set here. */
 #custom-niri-nodes {
-    /* One font for every glyph of the module, so nodes and connectors share metrics. */
-    font-family: "JetBrainsMono Nerd Font";
     padding: 0 6px;
     margin: 0 4px;
 }
 
-#mode {
-    color: @fg;
-    box-shadow: inset 0 -2px @line;
-}
-
-#clock,
-#battery,
+/* Every module on the right: flat secondary text on the bar. */
 #cpu,
 #memory,
-#disk,
 #temperature,
-#backlight,
-#network,
-#pulseaudio,
-#wireplumber,
-#custom-media,
-#tray,
-#mode,
+#privacy,
+#custom-dnd,
 #idle_inhibitor,
-#scratchpad,
+#mpris,
+#wireplumber,
+#bluetooth,
+#network,
 #power-profiles-daemon,
-#mpd {
-    padding: 0 10px;
+#battery,
+#clock,
+#tray-drawer,
+#custom-tray-leader,
+#tray,
+#custom-power {
+    padding: 0;
+    margin: 0;
     background-color: transparent;
     color: @fg_dim;
 }
 
-#window {
-    margin: 0 4px;
+/* Spacing. Clusters are media | audio | connectivity | power | clock | tray and power
+   menu, set apart by a wide left margin on the first module of each; modules inside a
+   cluster take a narrow one. Modules that can hide (the indicators, mpris) carry their
+   own margin, so a hidden one leaves no gap. */
+#cpu,
+#memory,
+#temperature,
+#privacy,
+#custom-dnd,
+#idle_inhibitor,
+#network,
+#battery,
+#clock,
+#custom-power {
+    margin-left: 8px;
 }
 
-#clock {
-    color: @accent_primary;
+#mpris,
+#wireplumber,
+#bluetooth,
+#power-profiles-daemon,
+#clock.date,
+#tray-drawer {
+    margin-left: 20px;
 }
 
-#battery.charging, #battery.plugged {
-    color: @route;
+#custom-power {
+    margin-right: 10px;
 }
 
+#tray {
+    margin-right: 8px;
+}
+
+/* Threshold modules and real problems use the status roles. */
+#cpu.warning,
+#memory.warning,
+#temperature.warning,
+#network.disconnected,
 #battery.warning:not(.charging) {
     color: @warn;
 }
 
-@keyframes blink {
-    to {
-        background-color: @error;
-        color: @bg;
-    }
-}
-
-/* Using steps() instead of linear as a timing function to limit cpu usage */
+#cpu.critical,
+#memory.critical,
+#temperature.critical,
 #battery.critical:not(.charging) {
     color: @error;
-    animation-name: blink;
-    animation-duration: 0.5s;
-    animation-timing-function: steps(12);
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
 }
 
-#power-profiles-daemon {
-    padding-right: 15px;
+/* Something is recording or sharing: a warning, not a path state. */
+#privacy-item {
+    padding: 0 2px;
+    color: @warn;
 }
 
-/* A chosen profile is a setting, not a status: no status colours. */
-#power-profiles-daemon.performance {
+/* A switch that is on is "chosen": route. Both are hidden while off. */
+#custom-dnd,
+#idle_inhibitor.activated {
+    color: @route;
+}
+
+/* Paused, muted or switched off is not a problem: it recedes. */
+#mpris.paused,
+#wireplumber.muted,
+#bluetooth.off,
+#bluetooth.disabled {
+    color: @fg_muted;
+}
+
+/* The time is the one piece of primary text on the bar; the date stays secondary. */
+#clock {
     color: @fg;
 }
 
-#power-profiles-daemon.power-saver {
-    color: @fg_muted;
-}
-
-label:focus {
-    background-color: @surface;
-}
-
-#network.disconnected {
-    color: @error;
-}
-
-#pulseaudio:hover {
-    background-color: @surface;
-}
-
-#pulseaudio.muted,
-#wireplumber.muted {
-    color: @fg_muted;
-}
-
-#temperature.critical {
-    color: @warn;
+#clock.date {
+    color: @fg_dim;
 }
 
 #tray > .passive {
@@ -145,56 +131,4 @@ label:focus {
     -gtk-icon-effect: highlight;
     /* An app asking for attention is information, not a failure. */
     box-shadow: inset 0 -2px @info;
-}
-
-#idle_inhibitor.activated {
-    color: @fg;
-    box-shadow: inset 0 -2px @info;
-}
-
-/* No player running is not an error. */
-#mpd.disconnected,
-#mpd.stopped,
-#mpd.paused {
-    color: @fg_muted;
-}
-
-#language,
-#keyboard-state {
-    padding: 0 5px;
-    margin: 0 5px;
-    min-width: 16px;
-}
-
-#keyboard-state > label {
-    padding: 0 5px;
-}
-
-#keyboard-state > label.locked {
-    color: @fg;
-    background: @surface;
-}
-
-#scratchpad.empty {
-    background-color: transparent;
-}
-
-#privacy {
-    padding: 0;
-}
-
-#privacy-item {
-    padding: 0 5px;
-    color: @bg;
-}
-
-/* Something is recording or sharing: a warning, not a path state. */
-#privacy-item.screenshare,
-#privacy-item.audio-in,
-#privacy-item.location {
-    background-color: @warn;
-}
-
-#privacy-item.audio-out {
-    background-color: @info;
 }

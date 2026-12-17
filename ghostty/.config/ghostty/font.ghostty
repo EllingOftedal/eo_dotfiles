@@ -1,0 +1,4 @@
+# Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+# Template: theme/templates/ghostty-font. Loaded by config.ghostty with `config-file`.
+font-family = "JetBrainsMono Nerd Font"
+font-size = 12

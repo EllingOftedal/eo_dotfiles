@@ -209,6 +209,46 @@ class PaletteLoadingTests(unittest.TestCase):
                     load_palette(palette_path=scratch_path)
                 self.assertIn(expected, str(raised.exception))
 
+    def test_shipped_typography_is_loaded(self) -> None:
+        """The palette carries the one font: a family and a size in points."""
+        typography = load_palette().typography
+        self.assertEqual(typography.family, "JetBrainsMono Nerd Font")
+        self.assertEqual(typography.size, 12)
+
+    def test_malformed_typography_is_reported(self) -> None:
+        """`family` must be a non-empty string and `size` a positive number."""
+        text = DEFAULT_PALETTE_PATH.read_text(encoding="utf-8")
+        family_line = 'family = "JetBrainsMono Nerd Font"'
+        size_line = "size   = 12"
+        self.assertEqual((text.count(family_line), text.count(size_line)), (1, 1))
+        table_start = text.index("[typography]")
+        without_table = text[:table_start] + text[text.index("[validation]") :]
+        cases = (
+            (text.replace(family_line, 'family = ""'), "family = '' is not a non-empty string"),
+            (text.replace(family_line, "family = 12"), "family = 12 is not a non-empty string"),
+            (text.replace(family_line, ""), "family = None is not a non-empty string"),
+            (text.replace(size_line, "size   = 0"), "size = 0 is not a positive number"),
+            (text.replace(size_line, "size   = -12"), "size = -12 is not a positive number"),
+            (text.replace(size_line, 'size   = "12"'), "size = '12' is not a positive number"),
+            (text.replace(size_line, "size   = true"), "size = True is not a positive number"),
+            (without_table, "[typography] is missing"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for broken, expected in cases:
+                scratch_path = self.write_scratch_palette(directory=directory, text=broken)
+                with self.subTest(expected=expected), self.assertRaises(PaletteError) as raised:
+                    load_palette(palette_path=scratch_path)
+                self.assertIn(expected, str(raised.exception))
+
+    def test_a_fractional_size_is_accepted(self) -> None:
+        """Sizes need not be whole points."""
+        text = DEFAULT_PALETTE_PATH.read_text(encoding="utf-8").replace(
+            "size   = 12", "size   = 11.5"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            scratch_path = self.write_scratch_palette(directory=directory, text=text)
+            self.assertEqual(load_palette(palette_path=scratch_path).typography.size, 11.5)
+
 
 if __name__ == "__main__":
     unittest.main()

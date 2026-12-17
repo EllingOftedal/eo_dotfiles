@@ -1,6 +1,7 @@
 # Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
 # Template: theme/templates/mako-config
 # A notification is not "active now", so nothing here uses frontier.
+font=JetBrainsMono Nerd Font 12
 background-color=#13201b
 text-color=#c2d8cc
 border-color=#22352e
@@ -12,3 +13,7 @@ text-color=#8fa69c
 
 [urgency=critical]
 border-color=#e0574f
+
+# Toggled with `makoctl mode -t do-not-disturb`; Waybar's custom/dnd module shows it.
+[mode=do-not-disturb]
+invisible=1

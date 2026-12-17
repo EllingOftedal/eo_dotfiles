@@ -34,6 +34,13 @@ environment = "arch"
 reload = ["pkill", "-USR2", "-x", "ghostty"]
 reload_absent_exit_codes = [1]
 
+[ghostty-font]
+template = "ghostty-font"
+output = "ghostty/.config/ghostty/font.ghostty"
+environment = "arch"
+reload = ["pkill", "-USR2", "-x", "ghostty"]
+reload_absent_exit_codes = [1]
+
 [bat]
 template = "syntax.tmTheme"
 output = "bat/.config/bat/themes/directorate-sodium.tmTheme"

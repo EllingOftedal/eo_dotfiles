@@ -1,7 +1,8 @@
-"""Waybar module: niri workspaces as pathfinding nodes, with the columns of the visible one.
+"""Waybar module: niri workspaces as a chain of nodes, then the columns of the visible one.
 
-Run by Waybar's `custom/niri-nodes` module. Colours come from `nodes-palette.toml`, which
-is rendered from theme/palette.toml; roles and their meaning are in theme/SPEC.md.
+Run by Waybar's `custom/niri-nodes` module. Colours and the font size come from
+`nodes-palette.toml`, which is rendered from theme/palette.toml; roles and their meaning
+are in theme/SPEC.md.
 """
 
 import argparse
@@ -22,16 +23,30 @@ OUTPUT_ENVIRONMENT_VARIABLE = "WAYBAR_OUTPUT_NAME"
 INITIAL_EVENTS = frozenset({"WorkspacesChanged", "WindowsChanged"})
 
 # Every glyph is one of JetBrains Mono's own geometric shapes, so they share one design:
-# the three nodes have the same diameter, and the squares, triangles and connectors sit on
-# the same centre line. style.css sets that font for the module, so none falls back.
+# each advances one cell (600 of 1000 units), the three nodes have the same diameter
+# (620 units), and every shape is centred 360 to 370 units above the baseline. The bar's
+# font is that family (theme.css), so none falls back.
 NODE_EMPTY = "\u25cb"  # white circle
-NODE_OCCUPIED = "\u25cf"  # black circle
-NODE_VISIBLE = "\u25c9"  # fisheye: ring with a dot
+NODE_OCCUPIED = "\u25cf"  # black circle; the focused workspace is the same disc in frontier
+NODE_VISIBLE = "\u25c9"  # fisheye (ring with a dot): visible on an output without focus
 # Every connector is two cells, whatever it joins, so nodes sit on an even grid.
-CONNECTOR_ROUTE = "\u2501\u2501"  # heavy horizontal
+CONNECTOR_VISITED = "\u2501\u2501"  # heavy horizontal
 CONNECTOR_LINE = "\u2500\u2500"  # light horizontal
-# One glyph for every column; only the colour tells the focused one apart.
-COLUMN = "\u25aa"  # small black square
+# Between the chain of nodes and the columns: 730 units tall, a little more than a node.
+TICK = "\u2223"  # divides
+COLUMN = "\u25aa"  # small black square, 300 units
+# The focused column is one step larger: the 600-unit square drawn at 75 % (450 units).
+# Scaling shrinks towards the baseline, which lowers the centre from 360 to 270 units,
+# so the span is raised by 0.09 em. Nothing is drawn above 100 %: a smaller run cannot
+# make the line taller, a larger one would.
+COLUMN_FOCUSED = "\u25a0"  # black square
+COLUMN_FOCUSED_SIZE_PERCENT = 75
+COLUMN_FOCUSED_RISE_EM = 0.09
+# Pango measures a rise in 1/1024 of a pixel, not of a point (measured with pango-view:
+# the same rise moves a glyph by the same number of pixels at every resolution). GTK
+# draws CSS points at 96 per inch, so one point of the bar's font is 96/72 pixels.
+PANGO_UNITS_PER_PIXEL = 1024
+PIXELS_PER_POINT = 96 / 72
 # Shown instead of the columns that do not fit; same size as the column square.
 OVERFLOW_LEFT = "\u25c2"  # small left-pointing triangle
 OVERFLOW_RIGHT = "\u25b8"  # small right-pointing triangle
@@ -40,6 +55,14 @@ MAXIMUM_COLUMNS_SHOWN = 8
 FOCUSED_POSITION_IN_WINDOW = 3
 
 type Colours = dict[str, str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Style:
+    """What the theme decides for this module: the role colours and the bar's font size."""
+
+    colours: Colours
+    font_size_points: float
 
 
 class WindowLayout(TypedDict):
@@ -129,20 +152,23 @@ def _activate_workspace(*, state: NiriState, workspace_id: int, focused: bool) -
             workspace["is_focused"] = workspace["id"] == workspace_id
 
 
-def render_markup(*, state: NiriState, output: str | None, colours: Colours) -> str:
+def render_markup(*, state: NiriState, output: str | None, style: Style) -> str:
     """Render the workspaces of one output as Pango markup.
 
-    What: one node per workspace, joined by connectors; the visible workspace is followed
-    by one square per column of its scrolling layout, at most eight; a small triangle
-    in `fg_muted` stands for the columns hidden on that side.
-    How: empty = hollow node in `fg_muted`, occupied = filled node in `visited`, the
-    visible workspace = ringed node in `frontier` when it has keyboard focus and in
-    `visited` when it is only visible on an unfocused output. Its focused column takes
-    the same colour as its node. Connectors are `route` between two occupied workspaces
-    and `line` otherwise. With `output` None, the focused workspace's output is shown.
+    What: a chain with one node per workspace, joined by connectors; then, after a tick,
+    one square per column of the visible workspace, at most eight, with a small triangle
+    in `fg_muted` for the columns hidden on that side.
+    How: empty = ring in `line`, occupied = disc in `visited`, the focused workspace =
+    the same disc in `frontier`; an urgent workspace's node is `error`. Connectors are
+    `visited` between two occupied workspaces and `line` when either is empty. On an
+    output without keyboard focus the visible workspace is a ringed node in `visited`.
+    With `output` None, the focused workspace's output is shown.
     Why: `frontier` must mark exactly one place on screen, the workspace and column that
-    have focus right now; everything else is "seen" or "committed" (theme/SPEC.md).
+    have focus right now (theme/SPEC.md). The columns come after the last node, and every
+    glyph of the chain advances one cell at one size, so a node's position depends only
+    on how many workspaces precede it, never on which one has focus.
     """
+    colours = style.colours
     if output is None:
         output = next(
             (
@@ -159,45 +185,53 @@ def render_markup(*, state: NiriState, output: str | None, colours: Colours) -> 
     occupied_ids = {window["workspace_id"] for window in state.windows.values()}
 
     pieces: list[str] = []
+    column_pieces: list[str] = []
     previous_occupied = False
     for position, workspace in enumerate(workspaces):
         occupied = workspace["id"] in occupied_ids
         if position > 0:
             if previous_occupied and occupied:
-                pieces.append(_span(text=CONNECTOR_ROUTE, colour=colours["route"]))
+                pieces.append(_span(text=CONNECTOR_VISITED, colour=colours["visited"]))
             else:
                 pieces.append(_span(text=CONNECTOR_LINE, colour=colours["line"]))
         previous_occupied = occupied
 
-        if workspace["is_active"]:
-            active_colour = colours["frontier"] if workspace["is_focused"] else colours["visited"]
-            node_colour = colours["error"] if workspace["is_urgent"] else active_colour
-            pieces.append(_span(text=NODE_VISIBLE, colour=node_colour))
-            pieces.extend(
-                _column_pieces(
-                    state=state,
-                    workspace=workspace,
-                    focused_colour=active_colour,
-                    colours=colours,
-                )
-            )
-        elif workspace["is_urgent"]:
-            pieces.append(_span(text=NODE_OCCUPIED, colour=colours["error"]))
-        elif occupied:
-            pieces.append(_span(text=NODE_OCCUPIED, colour=colours["visited"]))
+        focused = workspace["is_active"] and workspace["is_focused"]
+        if workspace["is_active"] and not focused:
+            glyph, colour = NODE_VISIBLE, colours["visited"]
+        elif focused:
+            glyph, colour = NODE_OCCUPIED, colours["frontier"]
+        elif occupied or workspace["is_urgent"]:
+            glyph, colour = NODE_OCCUPIED, colours["visited"]
         else:
-            pieces.append(_span(text=NODE_EMPTY, colour=colours["fg_muted"]))
+            glyph, colour = NODE_EMPTY, colours["line"]
+        if workspace["is_urgent"]:
+            colour = colours["error"]
+        pieces.append(_span(text=glyph, colour=colour))
+
+        if workspace["is_active"]:
+            column_pieces = _column_pieces(
+                state=state,
+                workspace=workspace,
+                focused_colour=colours["frontier"] if focused else colours["fg_muted"],
+                style=style,
+            )
+    if column_pieces:
+        pieces.append(_span(text=f" {TICK} ", colour=colours["line"]))
+        pieces.extend(column_pieces)
     return "".join(pieces)
 
 
 def _column_pieces(
-    *, state: NiriState, workspace: Workspace, focused_colour: str, colours: Colours
+    *, state: NiriState, workspace: Workspace, focused_colour: str, style: Style
 ) -> list[str]:
-    """Render the columns of one workspace as squares, left to right, right after its node.
+    """Render the columns of one workspace as squares, left to right.
 
-    Floating windows have no column and are not shown. If the workspace's active window
-    is floating, no column is marked as focused.
+    Unfocused columns are small squares in `fg_muted`; the focused column is one step
+    larger, in `focused_colour`. Floating windows have no column and are not shown. If
+    the workspace's active window is floating, no column is marked as focused.
     """
+    colours = style.colours
     column_count = 0
     focused_column: int | None = None
     for window in state.windows.values():
@@ -212,13 +246,20 @@ def _column_pieces(
     if column_count == 0:
         return []
 
+    font_size_pixels = style.font_size_points * PIXELS_PER_POINT
+    rise = round(COLUMN_FOCUSED_RISE_EM * font_size_pixels * PANGO_UNITS_PER_PIXEL)
+    focused_attributes = f" size='{COLUMN_FOCUSED_SIZE_PERCENT}%' rise='{rise}'"
     first, last = visible_column_range(column_count=column_count, focused_column=focused_column)
     pieces: list[str] = []
     if first > 1:
         pieces.append(_span(text=OVERFLOW_LEFT, colour=colours["fg_muted"]))
     for column in range(first, last + 1):
-        colour = focused_colour if column == focused_column else colours["fg_dim"]
-        pieces.append(_span(text=COLUMN, colour=colour))
+        if column == focused_column:
+            pieces.append(
+                _span(text=COLUMN_FOCUSED, colour=focused_colour, attributes=focused_attributes)
+            )
+        else:
+            pieces.append(_span(text=COLUMN, colour=colours["fg_muted"]))
     if last < column_count:
         pieces.append(_span(text=OVERFLOW_RIGHT, colour=colours["fg_muted"]))
     return pieces
@@ -237,15 +278,19 @@ def visible_column_range(*, column_count: int, focused_column: int | None) -> tu
     return first, first + MAXIMUM_COLUMNS_SHOWN - 1
 
 
-def _span(*, text: str, colour: str) -> str:
-    """Wrap text in a Pango span with a foreground colour."""
-    return f"<span foreground='{colour}'>{text}</span>"
+def _span(*, text: str, colour: str, attributes: str = "") -> str:
+    """Wrap text in a Pango span with a foreground colour and optional further attributes."""
+    return f"<span foreground='{colour}'{attributes}>{text}</span>"
 
 
-def load_colours(*, palette_path: Path = PALETTE_PATH) -> Colours:
-    """Read the role colours rendered from the theme palette."""
+def load_style(*, palette_path: Path = PALETTE_PATH) -> Style:
+    """Read the role colours and the font size rendered from the theme palette."""
     with palette_path.open("rb") as palette_file:
-        return cast(Colours, tomllib.load(palette_file)["colours"])
+        document = tomllib.load(palette_file)
+    return Style(
+        colours=cast(Colours, document["colours"]),
+        font_size_points=float(document["typography"]["size"]),
+    )
 
 
 def read_events(*, lines: Iterable[str]) -> Iterator[Event]:
@@ -255,7 +300,7 @@ def read_events(*, lines: Iterable[str]) -> Iterator[Event]:
             yield cast(Event, json.loads(line))
 
 
-def run(*, lines: Iterable[str], output: str | None, colours: Colours, sink: TextIO) -> None:
+def run(*, lines: Iterable[str], output: str | None, style: Style, sink: TextIO) -> None:
     """Follow niri's event stream and print one Waybar JSON line per visible change.
 
     What: keeps the workspaces and windows of the running niri session in memory and
@@ -275,7 +320,7 @@ def run(*, lines: Iterable[str], output: str | None, colours: Colours, sink: Tex
         if pending:
             # Workspaces arrive before windows: rendering now would show every node empty.
             continue
-        markup = render_markup(state=state, output=output, colours=colours)
+        markup = render_markup(state=state, output=output, style=style)
         if markup != last_markup:
             print(json.dumps({"text": markup}, ensure_ascii=False), file=sink, flush=True)
             last_markup = markup
@@ -296,14 +341,14 @@ def main() -> int:
     parser.add_argument("--stdin", action="store_true", help="read events from stdin")
     arguments = parser.parse_args()
     output = arguments.output or os.environ.get(OUTPUT_ENVIRONMENT_VARIABLE)
-    colours = load_colours()
+    style = load_style()
 
     if arguments.stdin:
-        run(lines=sys.stdin, output=output, colours=colours, sink=sys.stdout)
+        run(lines=sys.stdin, output=output, style=style, sink=sys.stdout)
         return 0
     with subprocess.Popen(EVENT_STREAM_COMMAND, stdout=subprocess.PIPE, text=True) as stream:
         if stream.stdout is not None:
-            run(lines=stream.stdout, output=output, colours=colours, sink=sys.stdout)
+            run(lines=stream.stdout, output=output, style=style, sink=sys.stdout)
     return 1
 
 

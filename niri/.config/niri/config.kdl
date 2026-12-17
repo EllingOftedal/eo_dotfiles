@@ -390,6 +390,10 @@ binds {
     XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
+    // Do not disturb: a mako mode that hides notifications. Signal 8 makes Waybar's
+    // custom/dnd module read the mode again.
+    Mod+Shift+N hotkey-overlay-title="Toggle do-not-disturb" { spawn-sh "makoctl mode -t do-not-disturb && pkill -RTMIN+8 waybar"; }
+
     // Example media keys mapping using playerctl.
     // This will work with any MPRIS-enabled media player.
     XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }

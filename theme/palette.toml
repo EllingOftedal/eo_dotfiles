@@ -1,4 +1,5 @@
-# "Directorate terminal, sodium signal": the single source of truth for every colour.
+# "Directorate terminal, sodium signal": the single source of truth for every colour, and
+# for the one font the desktop uses ([typography]).
 # Roles and rules are explained in theme/SPEC.md. Colours are named by role, never by hue.
 
 [meta]
@@ -45,6 +46,10 @@ string      = "#c9b98c"  # sand, dimmer than fg
 string_doc  = "#9c9478"  # docstrings: dimmer sand, upright; recedes behind code
 builtin_var = "#8fa69c"  # names the language provides (self, cls, str, int), italic; recedes
 comment     = "#5a7068"  # italic, lowest
+
+[typography]  # one font for the terminal, the bar, the launcher and notifications
+family = "JetBrainsMono Nerd Font"
+size   = 12  # points
 
 [validation]
 # CIEDE2000 threshold for every separation rule that does not set its own `minimum`.
@@ -95,6 +100,15 @@ contrast = [
     # muted text.
     { foreground = "route",    background = "selection", minimum = 4.5 },
     { foreground = "fg_muted", background = "bg_alt",    minimum = 3.0 },
+    # Waybar: the navigator's nodes and the state colours of the modules, on the bar.
+    { foreground = "visited",  background = "bg_alt",    minimum = 3.0 },
+    { foreground = "frontier", background = "bg_alt",    minimum = 4.5 },
+    { foreground = "warn",     background = "bg_alt",    minimum = 4.5 },
+    { foreground = "error",    background = "bg_alt",    minimum = 4.5 },
+    { foreground = "route",    background = "bg_alt",    minimum = 4.5 },
+    # Deliberately low: an empty workspace, its connector and the column tick are `line`,
+    # so that "unused" reads as nearly absent. Recorded so the value stays visible.
+    { foreground = "line",     background = "bg_alt",    minimum = 3.0, required = false },
 ]
 
 # Each entry checks every role in `first` against every role in `second`.
@@ -140,6 +154,9 @@ lightness_order = [
     { lighter = "syntax_string",      darker = "syntax_builtin_var", margin = 7.0 },
     { lighter = "syntax_string_doc",  darker = "syntax_comment",     margin = 10.0 },
     { lighter = "syntax_builtin_var", darker = "syntax_comment",     margin = 10.0 },
+    # Waybar navigator: what is active now is the brightest mark in it.
+    { lighter = "frontier",           darker = "visited",            margin = 10.0 },
+    { lighter = "frontier",           darker = "fg_muted",           margin = 10.0 },
 ]
 # `stronger` must have at least `minimum_ratio` times the CIELAB chroma of `weaker`.
 chroma_ratio = [

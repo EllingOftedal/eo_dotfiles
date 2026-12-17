@@ -1,56 +1,35 @@
 // -*- mode: jsonc -*-
+// Icons are glyphs of the bar's font (JetBrainsMono Nerd Font, Material Design range);
+// the comment on each line names them. An icon is wider than its cell in this family,
+// so every icon is followed by a space. Colours are set by role in style.css.
 {
-    // "layer": "top", // Waybar at top layer
-    // "position": "bottom", // Waybar position (top|bottom|left|right)
-    "height": 30, // Waybar height (to be removed for auto height)
-    // "width": 1280, // Waybar width
-    "spacing": 4, // Gaps between modules (4px)
-    // Choose the order of the modules
+    "height": 30,
+    "spacing": 0, // gaps between modules and clusters are margins in style.css
     "modules-left": [
-        "custom/niri-nodes",
-        "sway/mode",
-        "sway/scratchpad",
-        "custom/media"
+        "custom/niri-nodes"
     ],
-    "modules-center": [
-        "sway/window"
-    ],
+    "modules-center": [],
+    // Indicators (shown only while they have something to say), then the clusters:
+    // media | audio | connectivity | power | clock | tray and power menu.
     "modules-right": [
-        "mpd",
-        "idle_inhibitor",
-        "pulseaudio",
-        "network",
-        "power-profiles-daemon",
         "cpu",
         "memory",
         "temperature",
-        "backlight",
-        "keyboard-state",
-        "sway/language",
+        "privacy",
+        "custom/dnd",
+        "idle_inhibitor",
+        "mpris",
+        "wireplumber",
+        "bluetooth",
+        "network",
+        "power-profiles-daemon",
         "battery",
-        "battery#bat2",
+        "clock#date",
         "clock",
-        "tray",
+        "group/tray-drawer",
         "custom/power"
     ],
-    // Modules configuration
-    // "sway/workspaces": {
-    //     "disable-scroll": true,
-    //     "all-outputs": true,
-    //     "warp-on-scroll": false,
-    //     "format": "{name}: {icon}",
-    //     "format-icons": {
-    //         "1": "",
-    //         "2": "",
-    //         "3": "",
-    //         "4": "",
-    //         "5": "",
-    //         "urgent": "",
-    //         "focused": "",
-    //         "default": ""
-    //     }
-    // },
-    // Workspaces as pathfinding nodes, with the columns of the visible workspace
+    // Workspaces as a chain of nodes, then the columns of the visible workspace
     // (theme/SPEC.md, rule 2). The script follows niri's event stream and prints Pango
     // markup; its colours are in nodes-palette.toml, rendered from the theme palette.
     "custom/niri-nodes": {
@@ -61,171 +40,174 @@
         "on-scroll-up": "niri msg action focus-workspace-up",
         "on-scroll-down": "niri msg action focus-workspace-down"
     },
-    "keyboard-state": {
-        "numlock": true,
-        "capslock": true,
-        "format": "{name} {icon}",
-        "format-icons": {
-            "locked": "",
-            "unlocked": ""
-        }
-    },
-    "sway/mode": {
-        "format": "<span style=\"italic\">{}</span>"
-    },
-    "sway/scratchpad": {
-        "format": "{icon} {count}",
-        "show-empty": false,
-        "format-icons": ["", ""],
-        "tooltip": true,
-        "tooltip-format": "{app}: {title}"
-    },
-    "mpd": {
-        "format": "{stateIcon} {consumeIcon}{randomIcon}{repeatIcon}{singleIcon}{artist} - {album} - {title} ({elapsedTime:%M:%S}/{totalTime:%M:%S}) ⸨{songPosition}|{queueLength}⸩ {volume}% ",
-        "format-disconnected": "Disconnected ",
-        "format-stopped": "{consumeIcon}{randomIcon}{repeatIcon}{singleIcon}Stopped ",
-        "unknown-tag": "N/A",
+    // Threshold modules: an empty format hides them until a state applies.
+    "cpu": {
         "interval": 5,
-        "consume-icons": {
-            "on": " "
+        "states": {
+            "warning": 85,
+            "critical": 95
         },
-        "random-icons": {
-            "off": "<span color=\"#f53c3c\"></span> ",
-            "on": " "
+        "format": "",
+        "format-warning": "󰘚 {usage:>3}%", // md-chip
+        "format-critical": "󰘚 {usage:>3}%",
+        "tooltip": false
+    },
+    "memory": {
+        "interval": 10,
+        "states": {
+            "warning": 80,
+            "critical": 92
         },
-        "repeat-icons": {
-            "on": " "
-        },
-        "single-icons": {
-            "on": "1 "
-        },
-        "state-icons": {
-            "paused": "",
-            "playing": ""
-        },
-        "tooltip-format": "MPD (connected)",
-        "tooltip-format-disconnected": "MPD (disconnected)"
+        "format": "",
+        "format-warning": "󰍛 {percentage:>3}%", // md-memory
+        "format-critical": "󰍛 {percentage:>3}%",
+        "tooltip-format": "{used:0.1f} of {total:0.1f} GiB"
+    },
+    "temperature": {
+        // "hwmon-path": "/sys/class/hwmon/hwmon2/temp1_input", // if zone 0 is not the CPU
+        "warning-threshold": 80,
+        "critical-threshold": 90,
+        "format": "",
+        "format-warning": "󰔏 {temperatureC:>3}°C", // md-thermometer
+        "format-critical": "󰔏 {temperatureC:>3}°C"
+    },
+    // Waybar 0.16 knows screenshare, audio-in, audio-out and location; there is no
+    // camera type.
+    "privacy": {
+        "icon-size": 14,
+        "icon-spacing": 6,
+        "transition-duration": 200,
+        "modules": [
+            {
+                "type": "screenshare",
+                "tooltip": true
+            },
+            {
+                "type": "audio-in",
+                "tooltip": true
+            }
+        ]
+    },
+    // Do not disturb is a mako mode. Prints the icon while it is on and nothing
+    // otherwise (an empty text hides the module). Updated only by signal 8, which the
+    // niri bind sends after toggling: pkill -RTMIN+8 waybar.
+    "custom/dnd": {
+        "exec": "makoctl mode | grep -qx do-not-disturb && echo '󰂛 '", // md-bell_off
+        "interval": "once",
+        "signal": 8,
+        "tooltip": false,
+        "on-click": "makoctl mode -t do-not-disturb && pkill -RTMIN+8 waybar"
     },
     "idle_inhibitor": {
         "format": "{icon}",
         "format-icons": {
-            "activated": "",
-            "deactivated": ""
-        }
-    },
-    "tray": {
-        // "icon-size": 21,
-        "spacing": 10,
-        // "icons": {
-        //   "blueman": "bluetooth",
-        //   "TelegramDesktop": "$HOME/.local/share/icons/hicolor/16x16/apps/telegram.png"
-        // }
-    },
-    "clock": {
-        // "timezone": "America/New_York",
-        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
-        "format-alt": "{:%Y-%m-%d}"
-    },
-    "cpu": {
-        "format": "{usage}% ",
-        "tooltip": false
-    },
-    "memory": {
-        "format": "{}% "
-    },
-    "temperature": {
-        // "thermal-zone": 2,
-        // "hwmon-path": "/sys/class/hwmon/hwmon2/temp1_input",
-        "critical-threshold": 80,
-        // "format-critical": "{temperatureC}°C {icon}",
-        "format": "{temperatureC}°C {icon}",
-        "format-icons": ["󰉬", "", "󰉪"]
-    },
-    "backlight": {
-        // "device": "acpi_video1",
-        "format": "{percent}% {icon}",
-        "format-icons": ["", "", "", "", "", "", "", "", ""],
-        "min-brightness": 1
-    },
-    "battery": {
-        "states": {
-            // "good": 95,
-            "warning": 30,
-            "critical": 15
+            "activated": "󰈈 ", // md-eye
+            "deactivated": ""
         },
-        "format": "{capacity}% {icon}",
-        "format-full": "{capacity}% {icon}",
-        "format-charging": "{capacity}% 󰃨",
-        "format-plugged": "{capacity}% ",
-        "format-alt": "{time} {icon}",
-        // "format-good": "", // An empty format will hide the module
-        // "format-full": "",
-        "format-icons": ["", "", "", "", ""]
+        "tooltip-format-activated": "Idle inhibitor on"
     },
-    "battery#bat2": {
-        "bat": "BAT2"
+    // Hidden when no player is running.
+    "mpris": {
+        "format": "{title}",
+        "format-paused": "{title}",
+        "format-stopped": "",
+        "max-length": 30,
+        "tooltip-format": "{player}: {artist} - {title}"
     },
-    "power-profiles-daemon": {
-      "format": "{icon}",
-      "tooltip-format": "Power profile: {profile}\nCPU driver: {cpu_driver}\nPlatform driver: {platform_driver}",
-      "tooltip": true,
-      "format-icons": {
-        "default": "",
-        "performance": "",
-        "balanced": "",
-        "power-saver": ""
-      }
-    },
-    "network": {
-        // "interface": "wlp2*", // (Optional) To force the use of this interface
-        "format-wifi": "{essid} ({signalStrength}%) ",
-        "format-ethernet": "{ipaddr}/{cidr} 󰊗",
-        "tooltip-format": "{ifname} via {gwaddr} 󰊗",
-        "format-linked": "{ifname} (No IP) 󰊗",
-        "format-disconnected": "Disconnected ⚠",
-        "format-alt": "{ifname}: {ipaddr}/{cidr}"
-    },
-    "pulseaudio": {
-        // "scroll-step": 1, // %, can be a float
-        "format": "{volume}% {icon} {format_source}",
-        "format-bluetooth": "{volume}% {icon} {format_source}",
-        "format-bluetooth-muted": "󰅶 {icon} {format_source}",
-        "format-muted": "󰅶 {format_source}",
-        "format-source": "{volume}% ",
-        "format-source-muted": "",
-        "format-icons": {
-            "headphone": "",
-            "hands-free": "󰂑",
-            "headset": "󰂑",
-            "phone": "",
-            "portable": "",
-            "car": "",
-            "default": ["", "", ""]
-        },
+    "wireplumber": {
+        "format": "{icon} {volume:>3}%",
+        "format-muted": "󰖁 ", // md-volume_off
+        "format-icons": ["󰕿", "󰖀", "󰕾"], // md-volume_low, _medium, _high
+        "tooltip-format": "{node_name}",
         "on-click": "pavucontrol"
     },
-    "custom/media": {
-        "format": "{icon} {text}",
-        "return-type": "json",
-        "max-length": 40,
+    "bluetooth": {
+        "format": "󰂯 ", // md-bluetooth
+        "format-connected": "󰂱 ", // md-bluetooth_connect
+        "format-off": "󰂲 ", // md-bluetooth_off
+        "format-disabled": "󰂲 ",
+        "format-no-controller": "",
+        "tooltip-format": "{controller_alias}: no device connected",
+        "tooltip-format-off": "Bluetooth off",
+        "tooltip-format-disabled": "Bluetooth disabled",
+        "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "tooltip-format-enumerate-connected-battery": "{device_alias} {device_battery_percentage}%"
+    },
+    "network": {
+        "format-wifi": "{icon} ",
+        "format-icons": ["󰤟", "󰤢", "󰤥", "󰤨"], // md-wifi_strength_1 to _4
+        "format-ethernet": "󰈀 ", // md-ethernet
+        "format-linked": "󰈀 ",
+        "format-disconnected": "󰖪 ", // md-wifi_off
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ifname}: {ipaddr}/{cidr}",
+        "tooltip-format-ethernet": "{ifname}: {ipaddr}/{cidr}",
+        "tooltip-format-linked": "{ifname}: no address",
+        "tooltip-format-disconnected": "Disconnected"
+    },
+    "power-profiles-daemon": {
+        "format": "{icon} ",
+        "tooltip-format": "Power profile: {profile}\nCPU driver: {cpu_driver}\nPlatform driver: {platform_driver}",
+        "tooltip": true,
         "format-icons": {
-            "spotify": "",
-            "default": "🎜"
+            "default": "󰗑", // md-scale_balance
+            "performance": "󰓅", // md-speedometer
+            "balanced": "󰗑",
+            "power-saver": "󰌪" // md-leaf
+        }
+    },
+    // Charging and plugged change the icon only; warn and error follow the level.
+    "battery": {
+        "states": {
+            "warning": 20,
+            "critical": 10
         },
-        "escape": true,
-        "exec": "$HOME/.config/waybar/mediaplayer.py 2> /dev/null" // Script in resources folder
-        // "exec": "$HOME/.config/waybar/mediaplayer.py --player spotify 2> /dev/null" // Filter player based on name
+        "format": "{icon} {capacity:>3}%",
+        "format-charging": "󰂄 {capacity:>3}%", // md-battery_charging
+        "format-plugged": "󰚥 {capacity:>3}%", // md-power_plug
+        // md-battery_10 to _90, then md-battery (full)
+        "format-icons": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+        "tooltip-format": "{timeTo}"
+    },
+    // Two modules, so date and time can take different roles without markup colours.
+    "clock#date": {
+        "format": "{:%a %d %b}",
+        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>"
+    },
+    "clock": {
+        "format": "{:%H:%M}",
+        "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>"
+    },
+    // The first module is the leader and stays visible; a click on it reveals the tray.
+    "group/tray-drawer": {
+        "orientation": "inherit",
+        "drawer": {
+            "click-to-reveal": true,
+            "transition-duration": 200,
+            "transition-left-to-right": false
+        },
+        "modules": [
+            "custom/tray-leader",
+            "tray"
+        ]
+    },
+    "custom/tray-leader": {
+        "format": "󰅁 ", // md-chevron_left
+        "tooltip": false
+    },
+    "tray": {
+        "spacing": 10
     },
     "custom/power": {
-        "format" : "⏻ ",
-		"tooltip": false,
-		"menu": "on-click",
-		"menu-file": "$HOME/.config/waybar/power_menu.xml", // Menu file in resources folder
-		"menu-actions": {
-			"shutdown": "shutdown",
-			"reboot": "reboot",
-			"suspend": "systemctl suspend",
-			"hibernate": "systemctl hibernate"
-		}
+        "format": "󰐥 ", // md-power
+        "tooltip": false,
+        "menu": "on-click",
+        "menu-file": "~/.config/waybar/power_menu.xml",
+        "menu-actions": {
+            "poweroff": "systemctl poweroff",
+            "reboot": "systemctl reboot",
+            "suspend": "systemctl suspend",
+            "hibernate": "systemctl hibernate"
+        }
     }
 }
