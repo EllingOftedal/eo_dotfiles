@@ -12,6 +12,8 @@ The renderer is an on-demand config generator: one palette (`theme/palette.toml`
 
 Colours are defined by semantic role, never by hue. Templates refer to roles only.
 
+The palette also holds the desktop's one font, in `[typography]`: `family` (a non-empty string) and `size` (a positive number, in points). Templates use it as `font_family` and `font_size`. It is rendered into Waybar, Ghostty, fuzzel and mako; Neovim runs in the terminal and needs nothing. No other file names a font or a size.
+
 ## Roles
 
 ### Base
@@ -48,7 +50,7 @@ Neovim's floating windows (pickers, documentation, key hints, prompts) use `bg_a
 Per-app meaning of `visited`:
 
 - niri: the last-focused window on each inactive monitor (the inactive focus ring).
-- Waybar: occupied workspaces (text); the visible workspace on a monitor's bar (underline).
+- Waybar: occupied workspaces (a filled node) and the connectors between them; on a monitor without focus, the visible workspace (a ringed node).
 - Yazi: the row in the parent pane that leads to the current directory.
 
 **GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now". Surfaces follow the base roles: window and content `bg`, bars `bg_alt`, sidebars, cards, popovers and dialogs `surface`, text `fg`. Destructive and error are `error`, warning is `warn`, success is `ok`, each with `bg` as the text on the filled colour.
@@ -99,7 +101,14 @@ And at the shell prompt: anything that will run (commands, builtins, aliases, fu
 
 1. **`frontier` is reserved for what is active right now.** It is the only hot colour on screen. Never use it for decoration, identity or static syntax. A printed shell prompt has nothing "active now"; the terminal cursor carries `frontier`.
    **One exception:** `syntax_type` is a pale apricot. It is allowed only because it is far lighter and less saturated than `frontier`. Enforced: `type`/`frontier` at least ΔE 16, and `frontier` at least twice the chroma of `type`.
-2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Workspaces are one node each: empty = a hollow node in `fg_muted`, occupied = a filled node in `visited`, the visible workspace = a ringed node, in `frontier` if it has focus and in `visited` if it is only visible on another monitor. Consecutive nodes are joined by a connector: `route` between two occupied workspaces, a `line` hairline when either is empty. All nodes have the same diameter and differ by fill. Every connector has the same length. The visible workspace is followed directly by one square per column of niri's scrolling layout: the focused column takes the node's colour, the others are `fg_dim`. At most eight columns are shown, centred on the focused one; a small `fg_muted` triangle marks the side where columns are hidden.
+2. **`route` is committed or selected; `visited` is seen but inactive.** Apply them the same way in every app. Waybar's navigator draws them as a chain of workspace nodes followed by the columns of the visible workspace:
+   - **Nodes.** One per workspace, all with the same diameter. Empty = a ring in `line`. Occupied = a disc in `visited`. The focused workspace = the same disc in `frontier`. An urgent workspace's node is `error`.
+   - **Connectors.** Consecutive nodes are joined by a connector of one fixed length: `visited` between two occupied workspaces, a `line` hairline when either is empty. `route` does not appear in the navigator.
+   - **Columns.** They are detached from the chain: after the last node comes a short tick in `line`, then one square per column of niri's scrolling layout for the visible workspace only. Unfocused columns are small squares in `fg_muted`; the focused column is one size step larger, in `frontier`. At most eight columns are shown, centred on the focused one; a small `fg_muted` triangle marks the side where columns are hidden.
+   - **A bar on a monitor without focus** has no `frontier` at all. Its visible workspace is a ringed node in `visited`, and all of its columns are `fg_muted`, the focused one still the larger square.
+   - **Brightness order.** What is active is the brightest mark: `frontier` is lighter than `visited` and `fg_muted` (enforced). `line` on `bg_alt` is 1.52:1, and that is intentional: an empty workspace, its connector and the tick should read as nearly absent. The pair is recorded as an advisory rule, not a required one.
+   - **`visited` and `fg_muted` are close** (ΔE 11.68, under the usual 12), so no separation rule covers them. Shape carries the difference: `visited` is a disc, a ringed node or a heavy connector, `fg_muted` a small square or triangle, and the two are never the same glyph.
+   - **Stable positions.** A node does not move when focus moves between existing workspaces: the columns come after the last node, every glyph of the chain advances one cell, and the chain is drawn at one size (only the focused column's square is scaled, to 75 %, never above 100 %). Not guaranteed: niri removes an empty workspace when focus leaves it, unless it is the last one, so the nodes after it move; and a bar started without `WAYBAR_OUTPUT_NAME` follows the focused output, so its whole chain changes with the monitor.
 3. **Status colours never share a hue with path colours.** Enforced: every status × path pair must be at least ΔE 12 apart.
 4. **Syntax is restrained:** six hues (keyword green, function azure, type apricot, parameter mauve, number coral, string sand) plus neutrals. Diagnostics, search matches and the cursor must outrank syntax visually.
 5. **The ANSI palette must not contain `frontier`**, so CLI tools cannot dilute its meaning. Enforced: every ANSI slot must be at least ΔE 12 from `frontier`.
@@ -124,7 +133,7 @@ Blue and magenta follow the syntax roles so each hue means the same in the termi
 
 ## Validation
 
-Rules are data in `palette.toml` under `[validation]`. A failed required rule blocks rendering. Failures are reported with a suggested nudged value; nothing is ever fixed automatically.
+Rules are data in `palette.toml` under `[validation]`. The structure of the file, `[typography]` included, is checked when the palette is loaded, before any rule. A failed required rule blocks rendering. Failures are reported with a suggested nudged value; nothing is ever fixed automatically.
 
 ### Contrast (WCAG 2 contrast ratio)
 
@@ -139,6 +148,11 @@ Rules are data in `palette.toml` under `[validation]`. A failed required rule bl
 | `fg_dim` | `surface` | 4.5 |
 | `fg_dim` | `bg_alt` | 4.5 |
 | `fg_muted` | `bg_alt` | 3 |
+| `visited` | `bg_alt` | 3 |
+| `frontier` | `bg_alt` | 4.5 |
+| `warn` | `bg_alt` | 4.5 |
+| `error` | `bg_alt` | 4.5 |
+| `route` | `bg_alt` | 4.5 |
 | `frontier` | `selection` | 4.5 |
 | `route` | `selection` | 4.5 |
 | `visited` | `surface` | 3 |
@@ -147,7 +161,7 @@ Rules are data in `palette.toml` under `[validation]`. A failed required rule bl
 | `bg` | `route` | 4.5 |
 | `bg` | `frontier` | 4.5 |
 
-Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as low).
+Advisory only: `fg_muted` on `selection` (comments in visual mode; accepted as low); `line` on `bg_alt` (the navigator's "unused" marks; intentionally low, see rule 2).
 
 ### Separation (CIEDE2000, minimum ΔE 12)
 
@@ -173,7 +187,7 @@ Every syntax role is at least 4.5:1 on `bg` and on `surface` (the cursorline); `
 
 ### Lightness and chroma
 
-The hierarchy under "Syntax" above is enforced as `lightness_floor` and `lightness_order` rules; the `type` exception as a `chroma_ratio` rule.
+The hierarchy under "Syntax" above is enforced as `lightness_floor` and `lightness_order` rules; the `type` exception as a `chroma_ratio` rule. The navigator's brightness order (rule 2) is two more `lightness_order` rules: `frontier` at least 10 L* above `visited` and above `fg_muted`.
 
 ### Maths constants
 

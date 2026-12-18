@@ -84,13 +84,26 @@ class TemplateTests(unittest.TestCase):
 
     def test_context_offers_every_format(self) -> None:
         """Each colour is available as #rrggbb, rrggbb, r, g, b, escape parameters and channels."""
-        context = build_context(theme_name="name", colours={"bg": "#0b1210"})
+        context = build_context(
+            theme_name="name", colours={"bg": "#0b1210"}, font_family="Some Mono", font_size=12
+        )
         self.assertEqual(context["bg"], "#0b1210")
         self.assertEqual(context["bg_hex"], "0b1210")
         self.assertEqual(context["bg_rgb"], "11, 18, 16")
         self.assertEqual(context["bg_sgr"], "38;2;11;18;16")
         self.assertEqual(
             (context["bg_red"], context["bg_green"], context["bg_blue"]), ("11", "18", "16")
+        )
+
+    def test_context_offers_the_font(self) -> None:
+        """The family is passed through; a whole size has no decimal point, a half keeps it."""
+        whole = build_context(theme_name="name", colours={}, font_family="Some Mono", font_size=12)
+        self.assertEqual((whole["font_family"], whole["font_size"]), ("Some Mono", "12"))
+        half = build_context(theme_name="name", colours={}, font_family="Some Mono", font_size=12.5)
+        self.assertEqual(half["font_size"], "12.5")
+        self.assertEqual(
+            build_context(theme_name="n", colours={}, font_family="f", font_size=12.0)["font_size"],
+            "12",
         )
 
 
@@ -154,7 +167,12 @@ class RegistryTests(unittest.TestCase):
     def test_every_template_exists_and_renders(self) -> None:
         """Each target renders with no unknown placeholder and carries the header."""
         palette = load_palette()
-        context = build_context(theme_name=palette.name, colours=derive_colours(palette=palette))
+        context = build_context(
+            theme_name=palette.name,
+            colours=derive_colours(palette=palette),
+            font_family=palette.typography.family,
+            font_size=palette.typography.size,
+        )
         for target in load_targets():
             with self.subTest(target=target.name):
                 rendered = render_target(target=target, context=context)

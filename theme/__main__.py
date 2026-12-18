@@ -207,7 +207,12 @@ def run_render(
         print("no target matches")
         return 1
 
-    context = build_context(theme_name=palette.name, colours=derive_colours(palette=palette))
+    context = build_context(
+        theme_name=palette.name,
+        colours=derive_colours(palette=palette),
+        font_family=palette.typography.family,
+        font_size=palette.typography.size,
+    )
     # Render everything before writing anything: a template error must not leave a
     # partial render in packages that are live.
     rendered_targets = [

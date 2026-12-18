@@ -1,4 +1,4 @@
-"""Palette loading and structural validation. No colour maths beyond format checks."""
+"""Palette and typography loading, with structural checks. No colour maths beyond formats."""
 
 import tomllib
 from dataclasses import dataclass
@@ -40,10 +40,18 @@ class PaletteError(ValueError):
 
 
 @dataclass(frozen=True, kw_only=True)
+class Typography:
+    """The one font the desktop uses: a family name and a size in points."""
+
+    family: str
+    size: int | float
+
+
+@dataclass(frozen=True, kw_only=True)
 class Palette:
     """The palette as a flat role namespace.
 
-    What: the theme name, every role's colour, and the raw validation table.
+    What: the theme name, every role's colour, the font, and the raw validation table.
     How: section keys are flattened into one mapping; syntax roles gain a `syntax_` prefix
     because `keyword`, `type` and friends would otherwise collide with other namespaces.
     Why: templates and rules refer to roles by a single flat identifier, which is what
@@ -52,6 +60,7 @@ class Palette:
 
     name: str
     roles: dict[str, HexColour]
+    typography: Typography
     validation_table: ValidationTable
 
 
@@ -83,12 +92,28 @@ def _validation_table_problems(
     ]
 
 
+def _typography_problems(*, typography_table: object) -> list[str]:
+    """List what is wrong with `[typography]`: `family` a non-empty string, `size` positive."""
+    if not isinstance(typography_table, dict):
+        return ["[typography] is missing"]
+    problems: list[str] = []
+    family = typography_table.get("family")
+    if not isinstance(family, str) or not family.strip():
+        problems.append(f"[typography] family = {family!r} is not a non-empty string")
+    size = typography_table.get("size")
+    # bool is a subclass of int; `size = true` is not a size.
+    if isinstance(size, bool) or not isinstance(size, int | float) or size <= 0:
+        problems.append(f"[typography] size = {size!r} is not a positive number")
+    return problems
+
+
 def load_palette(*, palette_path: Path = DEFAULT_PALETTE_PATH) -> Palette:
     """Read the palette file and check its structure.
 
     What: returns a `Palette`, or raises `PaletteError` listing every structural problem.
     How: each required section must hold its required roles as `#rrggbb` strings; extra
-    roles in a section are accepted and flattened the same way.
+    roles in a section are accepted and flattened the same way. `[typography]` must hold
+    a font family (non-empty string) and a size in points (positive number).
     Why: later stages index roles directly, so structure is checked once, here, and all
     problems are reported together.
     """
@@ -110,10 +135,14 @@ def load_palette(*, palette_path: Path = DEFAULT_PALETTE_PATH) -> Palette:
     validation_table = document.get("validation", {})
     problems.extend(_validation_table_problems(validation_table=validation_table, roles=roles))
 
+    typography_table = document.get("typography")
+    problems.extend(_typography_problems(typography_table=typography_table))
+
     name = document.get("meta", {}).get("name")
     if not isinstance(name, str) or not name:
         problems.append("[meta] name is missing")
     if problems:
         raise PaletteError(f"{palette_path}: " + "; ".join(problems))
 
-    return Palette(name=name, roles=roles, validation_table=validation_table)
+    typography = Typography(family=typography_table["family"], size=typography_table["size"])
+    return Palette(name=name, roles=roles, typography=typography, validation_table=validation_table)

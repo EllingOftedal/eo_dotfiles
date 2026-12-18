@@ -69,3 +69,5 @@ keybind = alt+g=scroll_to_top
 
 # Colours: rendered from theme/palette.toml into themes/directorate-sodium.
 theme = directorate-sodium
+# Font: rendered from [typography] in theme/palette.toml. The path is relative to this file.
+config-file = font.ghostty
