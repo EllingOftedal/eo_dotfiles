@@ -228,4 +228,4 @@ Rendering happens on Arch only. Outputs are committed and reach WSL through git.
 - A logo is identity, not state: no slot may use `frontier` (rule 1) or a status role. Enforced on the slot tables and on every colour in the SVGs.
 - The emblem, the fastfetch files and the issue files are Arch-only. They carry the lore (`theme/LORE.md`), which shared outputs must not: `validate` scans every shared output's text and path for the lore terms and checks where these three targets write.
 - `python -m theme validate` and every `render` check the in-memory render of the whole registry: logo and issue size, glyphs, placeholders and escaping; SVG well-formedness, square viewBox, transparency and colours. A failure blocks the render like a failed palette rule.
-- fastfetch runs once per graphical session, in the first interactive terminal (`env-arch/.config/zsh/env.zsh`), and never on WSL.
+- fastfetch runs once per graphical session, in the first interactive terminal (`env-arch/.config/zsh/env.zsh`), and never on WSL. `FASTFETCH_GREETING=window` shows it in every new terminal that is not nested instead; `off` disables it.

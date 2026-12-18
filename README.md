@@ -30,7 +30,10 @@ and `~/.zsh-theme.zsh`; an open shell picks up a new render with `source ~/.zsh-
 
 fastfetch (Arch only) shows the logo once per graphical session, in the first terminal:
 `~/.config/zsh/env.zsh` runs it when `~/.config/fastfetch/logo.txt` exists, so it starts
-with `stow -v fastfetch`. Preview any time with `fastfetch`. The emblem SVGs and issue
+with `stow -v fastfetch`. `FASTFETCH_GREETING` chooses when: `session` (default), `window`
+(every new terminal that is not nested in tmux, Neovim or another shell; tabs and splits
+count as new terminals) or `off`. Set it in niri's `environment` block, or change the
+default in `env.zsh`. Preview any time with `fastfetch`. The emblem SVGs and issue
 files in `system-arch/` are generated only; see `system-arch/INSTALL.md`.
 
 GTK4 and libadwaita apps (Files, the file chooser) read `~/.config/gtk-4.0/gtk.css`.
