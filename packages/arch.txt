@@ -6,3 +6,4 @@ fuzzel
 mako
 launchers
 gtk
+fastfetch

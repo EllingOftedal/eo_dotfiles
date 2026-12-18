@@ -1,6 +1,6 @@
 # Installing the system fragments (Arch)
 
-The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped.
+The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped. `emblem/` and `issue/` are the exception: they are generated only and have no install step yet (see the section near the end).
 
 | File | Goes into | Covered by Snapper |
 |---|---|---|
@@ -210,6 +210,33 @@ Not verified:
 - How Limine treats a malformed colour value. The options are cosmetic, so outside the enrolled-checksum case a bad value is expected to cost colours, not the boot.
 - That limine-snapper-sync keeps global options when it rewrites the file. If the colours disappear after a snapshot, it does not.
 - Which of two duplicate keys Limine uses, which is why step 3 removes the old ones.
+
+## Generated, not installed: emblem and issue files
+
+`emblem/` and `issue/` are rendered here and installed nowhere yet. Wiring them into Limine, the greeter or a lock screen is a later task; nothing in this file installs them, and `/etc/issue` stays as it is.
+
+| Files | What they are |
+|---|---|
+| `emblem/emblem-whole-{engraved,solid}.svg` | the complete triangle, resolution-free |
+| `emblem/emblem-split-{engraved,solid}.svg`, and the same with `-two-tone` | the split emblem, resolution-free; two-tone draws the base in `fg` |
+| `emblem/emblem-split-{16,24,32}.svg` | solid, fitted to the pixel grid at that size |
+| `emblem/emblem-split-48.svg` | engraved with a 1 px stroke, fitted to the pixel grid |
+| `issue/issue-compact-{whole,split}.txt` | the ASCII art as drawn |
+| `issue/issue-compact-{whole,split}-agetty.txt` | the same art with every `\` written as `\\` |
+
+Open them with any SVG viewer, for example `xdg-open ~/dotfiles/system-arch/emblem/emblem-split-engraved.svg`.
+
+### Which issue file a program can show
+
+Getty programs read a backslash plus the next character as an escape code, and both drawings need `\` for the right side of the triangle.
+
+- **agetty** (util-linux 2.42.4, checked 2026-12-18 with `agetty --show-issue --issue-file <file>`): it drops a lone backslash and prints the character after it. The raw `issue-compact-whole.txt` loses the whole right side (`    /`, `   /  `, ...), and in the raw split file ` / \__/ \` shows as ` / __/ `. The `-agetty` files display exactly as the art. So agetty needs the `-agetty` variant.
+
+  ```bash
+  agetty --show-issue --issue-file ~/dotfiles/system-arch/issue/issue-compact-split-agetty.txt
+  ```
+
+- **tuigreet** (0.11.2): `--issue` reads `/etc/issue`; the path is fixed. The greeter is started without `--issue` today, so it shows no issue file. The binary holds a fixed list of escapes it replaces (`\S`, `\l`, `\d`, `\U`, `\s`, `\v`, `\m`, `\o`), none of which the art contains. **Open question:** whether tuigreet turns `\\` into `\`. If it does not, it needs the raw file where agetty needs the `-agetty` one, and one `/etc/issue` cannot serve both. Not verified: the source was not read and no issue file was shown through it. Settle this in the greeter task before anything goes into `/etc/issue`.
 
 ## After a palette change
 

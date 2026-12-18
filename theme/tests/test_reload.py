@@ -259,7 +259,7 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(self.render(output_root=output_root, runner=second), 0)
             self.assertEqual(second.commands, [])
 
-            mako_output = next(t.output for t in load_targets() if t.name == "mako")
+            mako_output = next(t.files[0].output for t in load_targets() if t.name == "mako")
             (output_root / mako_output).write_text("edited", encoding="utf-8")
             third = RecordingRunner()
             self.assertEqual(self.render(output_root=output_root, runner=third), 0)
@@ -286,6 +286,9 @@ class CommandTests(unittest.TestCase):
             self.assertIn("--urgency=normal", notification)
             self.assertIn("mako: failed", notification[-1])
             self.assertIn("limine: install by hand", notification[-1])
+            # Generate-only targets changed too, but nothing about them needs doing.
+            self.assertNotIn("emblem", notification[-1])
+            self.assertNotIn("issue", notification[-1])
 
     def test_quiet_success_toast_replaces_the_previous_one(self) -> None:
         """The success toast is low urgency and carries the replace hint."""

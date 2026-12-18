@@ -1,4 +1,13 @@
-# Target registry: one table per rendered file.
+# Target registry: one table per target. A target is one of three forms:
+#   template + output             one rendered file
+#   files = [{ ... }, ...]        several rendered files; each has template and output, and
+#                                 optionally header = false (the file carries no
+#                                 "generated" header because the program that reads it
+#                                 would display it) and double_backslashes = true (every
+#                                 backslash is written twice, as agetty needs)
+#   generator + output_directory  files produced by code (theme/outputs.py); the
+#                                 generator fixes the file names
+#
 #   template        file name under theme/templates/
 #   output          path relative to the repository root (first component = Stow package)
 #   environment     "arch", "shared" or "windows"; must match packages/<environment>.txt
@@ -10,6 +19,8 @@
 #                   how the reload command says "the app is not running": exit codes,
 #                   and fragments of stderr (optional). Anything else non-zero is a failure.
 #   manual_install  set for files copied by hand outside Stow (optional)
+#   generate_only   true for files that are rendered under system-* and installed
+#                   nowhere (optional); excludes manual_install and reload
 
 [alacritty]
 template = "alacritty.toml"
@@ -21,6 +32,20 @@ manual_install = "see system-windows/INSTALL.md"
 template = "dircolors"
 output = "zsh/.dircolors"
 environment = "shared"
+
+[emblem]
+generator = "emblem"
+output_directory = "system-arch/emblem"
+environment = "arch"
+generate_only = true
+
+[fastfetch]
+environment = "arch"
+files = [
+    { template = "fastfetch-config.jsonc", output = "fastfetch/.config/fastfetch/config.jsonc" },
+    { template = "fastfetch-logo.txt", output = "fastfetch/.config/fastfetch/logo.txt", header = false },
+    { template = "fastfetch-logo-compact.txt", output = "fastfetch/.config/fastfetch/logo-compact.txt", header = false },
+]
 
 [fuzzel]
 template = "fuzzel-theme.ini"
@@ -112,6 +137,16 @@ reload_absent_exit_codes = [1]
 template = "gtk4.css"
 output = "gtk/.config/gtk-4.0/gtk.css"
 environment = "arch"
+
+[issue]
+environment = "arch"
+generate_only = true
+files = [
+    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole.txt", header = false },
+    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole-agetty.txt", header = false, double_backslashes = true },
+    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split.txt", header = false },
+    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split-agetty.txt", header = false, double_backslashes = true },
+]
 
 [limine]
 template = "limine-theme.conf"
