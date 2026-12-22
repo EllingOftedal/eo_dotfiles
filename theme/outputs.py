@@ -2,14 +2,16 @@
 
 The geometry lives in `theme.emblem` and takes resolved colours. Which role colours
 which part is decided here, in one slot -> role table per colouring, and the fastfetch
-logo colours come from the same table through the `slot_*` context names.
+logo colours come from the same table through the `slot_*` context names. The Waybar
+status icons are the one place where the point carries state: they have their own
+tables, one per level, kept apart from the identity tables.
 """
 
 from dataclasses import dataclass
 from typing import Literal
 
 from theme.colour import HexColour
-from theme.emblem import Form, PartColours, Variant, emblem_svg
+from theme.emblem import Form, Geometry, PartColours, Variant, emblem_svg
 
 type Colouring = Literal["default", "two-tone"]
 
@@ -24,9 +26,27 @@ SLOT_TABLES: dict[Colouring, dict[str, str]] = {
     "default": SLOT_ROLES,
     "two-tone": TWO_TONE_SLOT_ROLES,
 }
+# Waybar status icons: the split emblem, solid, at the bar size. Only these icons use a
+# larger point (4 px at 24 px); the master geometry keeps its own.
+BAR_SIZE_PX = 24
+BAR_GEOMETRY = Geometry(point_size=0.18)
+# Status level -> the role of the point. Capstone and base stay identity.
+BAR_LEVEL_ROLES: dict[str, str] = {
+    "nominal": "accent_primary",
+    "updates": "fg_muted",
+    "attention": "warn",
+    "critical": "error",
+}
+BAR_SLOT_TABLES: dict[str, dict[str, str]] = {
+    level: {"capstone": "accent_primary", "base": "accent_primary", "point": role}
+    for level, role in BAR_LEVEL_ROLES.items()
+}
 # Roles the slot tables consume, so they count as used even if no template names them.
 SLOT_TABLE_ROLES: frozenset[str] = frozenset(
-    role for table in SLOT_TABLES.values() for role in table.values()
+    role
+    for tables in (SLOT_TABLES, BAR_SLOT_TABLES)
+    for table in tables.values()
+    for role in table.values()
 )
 # The names under which the default table's colours are offered to templates.
 SLOT_CONTEXT_PREFIX = "slot_"
@@ -39,7 +59,7 @@ class EmblemOutput:
     What: variant, form and colouring, plus a pixel size for the fitted outputs.
     How: without `size_px` the SVG is a resolution-free master.
     Why: the list of outputs is data, so the registry, the renderer and the checks all
-    read the same ten entries.
+    read the same entries.
     """
 
     file_name: str
@@ -47,6 +67,8 @@ class EmblemOutput:
     form: Form
     colouring: Colouring = "default"
     size_px: int | None = None
+    geometry: Geometry | None = None
+    bar_level: str | None = None  # a status icon: its slot table is BAR_SLOT_TABLES[level]
 
 
 EMBLEM_OUTPUTS: tuple[EmblemOutput, ...] = (
@@ -73,6 +95,26 @@ EMBLEM_OUTPUTS: tuple[EmblemOutput, ...] = (
 )
 
 
+BAR_OUTPUTS: tuple[EmblemOutput, ...] = tuple(
+    EmblemOutput(
+        file_name=f"emblem-bar-{level}.svg",
+        variant="split",
+        form="solid",
+        size_px=BAR_SIZE_PX,
+        geometry=BAR_GEOMETRY,
+        bar_level=level,
+    )
+    for level in BAR_LEVEL_ROLES
+)
+
+
+def slot_table(*, output: EmblemOutput) -> dict[str, str]:
+    """Return the slot -> role table of one output: its level's for a status icon."""
+    if output.bar_level is not None:
+        return BAR_SLOT_TABLES[output.bar_level]
+    return SLOT_TABLES[output.colouring]
+
+
 def slots_drawn(*, variant: Variant) -> tuple[str, ...]:
     """Return the slots a variant draws: the whole triangle is the base slot alone."""
     return ("base",) if variant == "whole" else ("capstone", "base", "point")
@@ -95,9 +137,8 @@ def add_slot_colours(*, colours: dict[str, HexColour]) -> dict[str, HexColour]:
     return {**colours, **slot_colours}
 
 
-def resolve_part_colours(*, colouring: Colouring, colours: dict[str, str]) -> PartColours:
+def resolve_part_colours(*, table: dict[str, str], colours: dict[str, str]) -> PartColours:
     """Resolve one slot table against a role -> colour mapping."""
-    table = SLOT_TABLES[colouring]
     return PartColours(
         capstone=colours[table["capstone"]],
         base=colours[table["base"]],
@@ -115,7 +156,8 @@ def render_emblem(*, output: EmblemOutput, colours: dict[str, str], header: str)
     svg = emblem_svg(
         variant=output.variant,
         form=output.form,
-        colours=resolve_part_colours(colouring=output.colouring, colours=colours),
+        colours=resolve_part_colours(table=slot_table(output=output), colours=colours),
+        geometry=output.geometry,
         size_px=output.size_px,
     )
     return f"<!-- {header} -->\n{svg}\n"

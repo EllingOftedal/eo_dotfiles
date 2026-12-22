@@ -1,0 +1,10 @@
+# Generated from theme/palette.toml (@@{theme_name}) by `python -m theme render`. Do not edit.
+# Template: theme/templates/waybar-status-palette.toml
+# Terminal colours (SGR parameters, truecolour foreground) for the report of
+# scripts/status.py. Keys are the status levels and the report's own text roles.
+[sgr]
+critical = "@@{error_sgr}"
+attention = "@@{warn_sgr}"
+updates = "@@{fg_dim_sgr}"
+system = "@@{accent_primary_sgr}"
+muted = "@@{fg_muted_sgr}"

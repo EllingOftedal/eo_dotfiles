@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import HexColour, hex_to_rgb_bytes
-from theme.outputs import EMBLEM_OUTPUTS, render_emblem
+from theme.outputs import BAR_OUTPUTS, EMBLEM_OUTPUTS, EmblemOutput, render_emblem
 
 FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_sgr", "_red", "_green", "_blue")
 
@@ -27,7 +27,12 @@ GENERATED_HEADER = (
 # A `generator` names code that produces a target's files instead of a template.
 # Unknown names are rejected when the registry loads.
 EMBLEM_GENERATOR = "emblem"
-GENERATORS: frozenset[str] = frozenset({EMBLEM_GENERATOR})
+BAR_GENERATOR = "emblem-bar"  # the Waybar status icons
+GENERATOR_OUTPUTS: dict[str, tuple[EmblemOutput, ...]] = {
+    EMBLEM_GENERATOR: EMBLEM_OUTPUTS,
+    BAR_GENERATOR: BAR_OUTPUTS,
+}
+GENERATORS: frozenset[str] = frozenset(GENERATOR_OUTPUTS)
 
 # A `reload` whose first word starts with "@" is not a program: it names a reload that
 # `theme.reload` implements itself. Unknown markers are rejected when the registry loads.
@@ -187,7 +192,7 @@ def _target_files(*, name: str, entry: TargetEntry) -> tuple[TargetFile, ...]:
                 header=True,
                 double_backslashes=False,
             )
-            for emblem_output in EMBLEM_OUTPUTS
+            for emblem_output in GENERATOR_OUTPUTS[entry["generator"]]
         ]
     if not files:
         raise ValueError(f"target {name}: files is empty")
@@ -267,11 +272,12 @@ def render_target(*, target: Target, context: dict[str, str]) -> dict[Path, str]
     colour mapping and the header line with the theme name filled in.
     Why: callers render everything in memory first and decide afterwards what to write.
     """
-    if target.generator == EMBLEM_GENERATOR:
+    if target.generator is not None:
         header = GENERATED_HEADER.format(theme_name=context["theme_name"])
+        outputs = GENERATOR_OUTPUTS[target.generator]
         return {
             file.output: render_emblem(output=emblem_output, colours=context, header=header)
-            for file, emblem_output in zip(target.files, EMBLEM_OUTPUTS, strict=True)
+            for file, emblem_output in zip(target.files, outputs, strict=True)
         }
     rendered: dict[Path, str] = {}
     for file in target.files:

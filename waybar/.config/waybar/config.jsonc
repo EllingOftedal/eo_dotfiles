@@ -9,9 +9,10 @@
         "custom/niri-nodes"
     ],
     "modules-center": [],
-    // Indicators (shown only while they have something to say), then the clusters:
-    // media | audio | connectivity | power | clock | tray and power menu.
+    // The status emblem, indicators (shown only while they have something to say), then
+    // the clusters: media | audio | connectivity | power | clock | tray and power menu.
     "modules-right": [
+        "image#status",
         "cpu",
         "memory",
         "temperature",
@@ -39,6 +40,20 @@
         "tooltip": false,
         "on-scroll-up": "niri msg action focus-workspace-up",
         "on-scroll-down": "niri msg action focus-workspace-down"
+    },
+    // The status emblem: its point shows how much the system needs attention
+    // (scripts/status.py; icons rendered by theme/). `bar` is local and cheap; the
+    // network results come from status-fetch.service (hourly, after pacman, and on a
+    // right click), which sends signal 9 when done. If the script dies before its own
+    // error handler, the shell prints the critical icon instead: empty output would keep
+    // the last good icon. `size` is BAR_SIZE_PX in theme/outputs.py.
+    "image#status": {
+        "exec": "python3 -B ~/.config/waybar/scripts/status.py bar || printf '%s\\n%s\\n' ~/.config/waybar/status/emblem-bar-critical.svg 'status display failed'",
+        "size": 24,
+        "interval": 60,
+        "signal": 9,
+        "on-click": "ghostty --title=status -e python3 -B ~/.config/waybar/scripts/status.py report --pager",
+        "on-click-right": "systemctl --user start --no-block status-fetch.service"
     },
     // Threshold modules: an empty format hides them until a state applies.
     "cpu": {

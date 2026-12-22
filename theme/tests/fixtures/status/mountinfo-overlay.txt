@@ -1,0 +1,2 @@
+31 1 0:30 / / rw,relatime shared:1 - overlay overlay rw,lowerdir=/run/rootfsbase,upperdir=/run/cow/upper,workdir=/run/cow/work
+23 31 0:5 / /proc rw,nosuid,nodev,noexec,relatime shared:12 - proc proc rw

@@ -12,6 +12,7 @@ from theme.checks import (
     ISSUE_LIMITS,
     LOGO_LIMITS,
     LORE_TERMS,
+    bar_icon_problems,
     check_outputs,
     displayed_text,
     escaped_issue_problems,
@@ -345,18 +346,25 @@ class LoreTests(unittest.TestCase):
 
 
 class PlacementTests(unittest.TestCase):
-    """Emblem, fastfetch and issue outputs stay out of anything WSL stows."""
+    """Emblem, status icon, fastfetch and issue outputs stay out of anything WSL stows."""
 
     def problems(self, *, targets: list[Target]) -> list[str]:
         """Check fake targets against fixed package lists."""
         return placement_problems(
-            targets=targets, arch_packages=["fastfetch", "both"], shared_packages=["zsh", "both"]
+            targets=targets,
+            arch_packages=["fastfetch", "waybar", "both"],
+            shared_packages=["zsh", "both"],
         )
 
     def arch_only_targets(self) -> list[Target]:
-        """Return the three targets, placed correctly."""
+        """Return the Arch-only targets, placed correctly."""
         return [
             make_target(name="emblem", environment="arch", outputs=["system-arch/emblem/a.svg"]),
+            make_target(
+                name="emblem-bar",
+                environment="arch",
+                outputs=["waybar/.config/waybar/status/a.svg"],
+            ),
             make_target(name="fastfetch", environment="arch", outputs=["fastfetch/.config/a"]),
             make_target(name="issue", environment="arch", outputs=["system-arch/issue/a.txt"]),
         ]
@@ -366,13 +374,13 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(self.problems(targets=self.arch_only_targets()), [])
 
     def test_shipped_registry_is_placed_correctly(self) -> None:
-        """All three targets exist in the registry and declare arch."""
+        """All Arch-only targets exist in the registry and declare arch."""
         by_name = {target.name: target for target in load_targets()}
-        for name in ("emblem", "fastfetch", "issue"):
+        for name in ("emblem", "emblem-bar", "fastfetch", "issue"):
             self.assertEqual(by_name[name].environment, "arch")
 
     def test_a_missing_target_is_reported(self) -> None:
-        """Dropping one of the three from the registry does not pass silently."""
+        """Dropping one of them from the registry does not pass silently."""
         self.assertEqual(
             self.problems(targets=self.arch_only_targets()[1:]),
             ["theme/targets.toml: target emblem is missing"],
@@ -380,7 +388,7 @@ class PlacementTests(unittest.TestCase):
 
     def test_a_shared_environment_or_package_is_reported(self) -> None:
         """Declared shared, written into a shared package, or into one both lists name."""
-        emblem, _, issue = self.arch_only_targets()
+        emblem, bar, _, issue = self.arch_only_targets()
         for environment, output, expected in (
             (
                 "shared",
@@ -393,11 +401,11 @@ class PlacementTests(unittest.TestCase):
         ):
             with self.subTest(environment=environment, output=output):
                 fastfetch = make_target(name="fastfetch", environment=environment, outputs=[output])
-                self.assertEqual(self.problems(targets=[emblem, fastfetch, issue]), [expected])
+                self.assertEqual(self.problems(targets=[emblem, bar, fastfetch, issue]), [expected])
 
 
-class CheckOutputsTests(unittest.TestCase):
-    """The combined check reads the render it is given, file by file."""
+class RenderEditMixin:
+    """Check the shipped render with some files replaced."""
 
     def check(self, *, edit: dict[str, str]) -> list[str]:
         """Check the shipped render with some files replaced; keys are output paths."""
@@ -407,14 +415,19 @@ class CheckOutputsTests(unittest.TestCase):
             for output in files:
                 if str(output) in edit:
                     files[output] = edit.pop(str(output))
-        self.assertEqual(edit, {})
+        if edit:
+            raise AssertionError(f"not in the render: {sorted(edit)}")
         return check_outputs(
             targets=targets,
             rendered=rendered,
             roles=palette.roles,
-            arch_packages=["fastfetch"],
+            arch_packages=["fastfetch", "waybar"],
             shared_packages=[],
         )
+
+
+class CheckOutputsTests(RenderEditMixin, unittest.TestCase):
+    """The combined check reads the render it is given, file by file."""
 
     def test_each_kind_of_file_is_checked_under_its_own_path(self) -> None:
         """A broken logo, issue file, escaped issue file and SVG are each reported."""
@@ -456,4 +469,89 @@ class CheckOutputsTests(unittest.TestCase):
                 "system-arch/emblem/emblem-split-solid-two-tone.svg: "
                 f"draws nothing in the base slot's colour {palette.roles['fg']}"
             ],
+        )
+
+
+class BarIconTests(RenderEditMixin, unittest.TestCase):
+    """The Waybar status icons: the one scoped exception to "a logo is not state"."""
+
+    BAR = "waybar/.config/waybar/status/emblem-bar-{}.svg"
+
+    def setUp(self) -> None:
+        """The shipped render and palette."""
+        self.palette = load_palette()
+        self.roles = self.palette.roles
+        _, self.rendered = render_registry(palette=self.palette)
+
+    def icon(self, level: str) -> str:
+        """The rendered icon of one level."""
+        return self.rendered["emblem-bar"][Path(self.BAR.format(level))]
+
+    def test_exactly_four_icons_and_they_pass(self) -> None:
+        """One per level; no problem in the shipped render."""
+        self.assertEqual(len(self.rendered["emblem-bar"]), 4)
+        self.assertEqual(self.check(edit={}), [])
+
+    def test_point_and_identity_colours(self) -> None:
+        """Each point is its level's role; capstone and base are accent_primary; no frontier."""
+        for level, role in (
+            ("nominal", "accent_primary"),
+            ("updates", "fg_muted"),
+            ("attention", "warn"),
+            ("critical", "error"),
+        ):
+            with self.subTest(level=level):
+                text = self.icon(level)
+                self.assertEqual(
+                    bar_icon_problems(
+                        text=text,
+                        point_colour=self.roles[role],
+                        identity_colour=self.roles["accent_primary"],
+                    ),
+                    [],
+                )
+                self.assertNotIn(self.roles["frontier"], text)
+
+    def test_frontier_in_a_bar_icon_is_reported(self) -> None:
+        """The exception covers status roles only."""
+        frontier = self.roles["frontier"]
+        text = self.icon("critical").replace(self.roles["error"], frontier)
+        problems = self.check(edit={self.BAR.format("critical"): text})
+        self.assertIn(
+            f"{self.BAR.format('critical')}: uses {frontier}, the colour of frontier", problems
+        )
+
+    def test_another_levels_role_is_reported(self) -> None:
+        """The critical icon may contain error, not warn."""
+        warn = self.roles["warn"]
+        text = self.icon("critical").replace(self.roles["error"], warn)
+        problems = self.check(edit={self.BAR.format("critical"): text})
+        self.assertIn(f"{self.BAR.format('critical')}: uses {warn}, the colour of warn", problems)
+        self.assertIn(
+            f"{self.BAR.format('critical')}: point is {warn}, not its level's "
+            f"{self.roles['error']}",
+            problems,
+        )
+
+    def test_state_moved_to_the_capstone_is_reported(self) -> None:
+        """The level's colour must be the point's, not the capstone's."""
+        accent, warn = self.roles["accent_primary"], self.roles["warn"]
+        text = self.icon("attention").replace(f'fill="{accent}"', f'fill="{warn}"', 1)
+        problems = self.check(edit={self.BAR.format("attention"): text})
+        self.assertIn(
+            f"{self.BAR.format('attention')}: capstone or base is {warn}, not {accent}", problems
+        )
+
+    def test_the_exception_does_not_reach_the_other_emblems(self) -> None:
+        """A status role in a system-arch emblem is still reported."""
+        output = "system-arch/emblem/emblem-split-24.svg"
+        error = self.roles["error"]
+        accent = self.roles["accent_primary"]
+        # The point is the last element of a split emblem.
+        text = self.rendered["emblem"][Path(output)].replace(
+            f'fill="{accent}"/></svg>', f'fill="{error}"/></svg>'
+        )
+        self.assertIn(error, text)
+        self.assertIn(
+            f"{output}: uses {error}, the colour of error", self.check(edit={output: text})
         )

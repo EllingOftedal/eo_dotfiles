@@ -1,0 +1,12 @@
+# Status emblem: fetch again after pacman runs, so the state clears right after an
+# upgrade. pacman keeps its log open for the whole run, so PathChanged (on close after
+# a write) fires once per run. checkupdates logs to /dev/null and cannot retrigger it.
+[Unit]
+Description=Status emblem: fetch after pacman runs
+
+[Path]
+PathChanged=/var/log/pacman.log
+Unit=status-fetch.service
+
+[Install]
+WantedBy=default.target
