@@ -39,6 +39,13 @@ output_directory = "system-arch/emblem"
 environment = "arch"
 generate_only = true
 
+# The Waybar status icons: four split emblems at the bar size whose point shows the
+# status level (theme/outputs.py, BAR_LEVEL_ROLES). Waybar rereads them on every update.
+[emblem-bar]
+generator = "emblem-bar"
+output_directory = "waybar/.config/waybar/status"
+environment = "arch"
+
 [fastfetch]
 environment = "arch"
 files = [
@@ -172,6 +179,11 @@ output = "waybar/.config/waybar/nodes-palette.toml"
 environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
 reload_absent_exit_codes = [1]
+
+[waybar-status]
+template = "waybar-status-palette.toml"
+output = "waybar/.config/waybar/status-palette.toml"
+environment = "arch"
 
 [zsh]
 template = "zsh-theme.zsh"

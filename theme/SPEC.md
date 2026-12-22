@@ -226,6 +226,16 @@ Rendering happens on Arch only. Outputs are committed and reach WSL through git.
 
 - The fastfetch logo's `$1`-`$3` are the same slots, through the context names `slot_capstone`, `slot_base` and `slot_point` (default table). `$4` is `fg` and `$5` is `fg_dim`; keys are `fg_dim` and the title is `accent_primary`. Colours are written as `38;2;R;G;B`, which every fastfetch version reads.
 - A logo is identity, not state: no slot may use `frontier` (rule 1) or a status role. Enforced on the slot tables and on every colour in the SVGs.
+- One exception, for the Waybar status icons only (`waybar/.config/waybar/status/emblem-bar-<level>.svg`, 24 px, solid, point 0.18 W): the point carries the system's state, while capstone and base remain identity in `accent_primary`. Levels and point roles, one table per level in `theme/outputs.py` (`BAR_LEVEL_ROLES`):
+
+  | Level | Point |
+  |---|---|
+  | nominal | `accent_primary` |
+  | updates | `fg_muted` |
+  | attention | `warn` |
+  | critical | `error` |
+
+  Each icon may contain its own level's status role and no other; `frontier` and `info` never appear (rule 1 has no exception here). Enforced: the point is the icon's only rect and is filled with its level's role, every path is `accent_primary`.
 - The emblem, the fastfetch files and the issue files are Arch-only. They carry the lore (`theme/LORE.md`), which shared outputs must not: `validate` scans every shared output's text and path for the lore terms and checks where these three targets write.
 - `python -m theme validate` and every `render` check the in-memory render of the whole registry: logo and issue size, glyphs, placeholders and escaping; SVG well-formedness, square viewBox, transparency and colours. A failure blocks the render like a failed palette rule.
 - fastfetch runs once per graphical session, in the first interactive terminal (`env-arch/.config/zsh/env.zsh`), and never on WSL. `FASTFETCH_GREETING=window` shows it in every new terminal that is not nested instead; `off` disables it.

@@ -1,0 +1,18 @@
+# Status emblem: fetch pending updates, security advisories and Arch news into the cache
+# read by ~/.config/waybar/scripts/status.py bar. Started by status-fetch.timer,
+# status-pacman.path and a right click on the emblem.
+[Unit]
+Description=Status emblem: fetch updates, advisories and news
+# Several quick pacman runs must not hit the start limit: that would fail this unit and
+# the path unit, and a failed unit shows as critical.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The fetch has its own deadline (FETCH_DEADLINE_SECONDS, 3 min) and exits 0 on network
+# errors; this timeout is only a backstop and must stay above that deadline.
+ExecStart=/usr/bin/python3 -B %h/.config/waybar/scripts/status.py fetch
+TimeoutStartSec=5min
+# "-": no running Waybar is not a failure.
+ExecStartPost=-/usr/bin/pkill -RTMIN+9 -x waybar
+Nice=10

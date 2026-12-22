@@ -12,7 +12,7 @@ Listed per environment in `packages/`:
 
 ## Install
 ```bash
-mkdir -p ~/.config/zsh ~/.config/git ~/.config/gtk-4.0   # prevent stow folding these dirs
+mkdir -p ~/.config/zsh ~/.config/git ~/.config/gtk-4.0 ~/.config/systemd/user   # prevent stow folding these dirs
 cd ~/dotfiles
 # Arch (add -n to preview)
 cat packages/shared.txt packages/arch.txt | xargs stow -v
@@ -35,6 +35,17 @@ with `stow -v fastfetch`. `FASTFETCH_GREETING` chooses when: `session` (default)
 count as new terminals) or `off`. Set it in niri's `environment` block, or change the
 default in `env.zsh`. Preview any time with `fastfetch`. The emblem SVGs and issue
 files in `system-arch/` are generated only; see `system-arch/INSTALL.md`.
+
+Waybar's status emblem (Arch only) shows in its point how much the system needs
+attention: critical (`error`: failed unit, reboot needed, booted from a snapshot, root
+at least 95 % full, Arch news needing manual intervention), attention (`warn`: security
+fixes, upgrade overdue by 7 days, `.pacnew`/`.pacsave` files, a failed local check),
+updates (`fg_muted`) or nominal. Hover for a summary, click for the full report,
+right-click to check now. `waybar/.config/waybar/scripts/status.py` does the work: `bar`
+runs local checks only, `fetch` runs the network checks into
+`~/.cache/waybar-status/fetch.json` and is started by user units in the `waybar`
+package. `~/.config/systemd/user` must exist before stowing (see Install), then
+`systemctl --user enable --now status-fetch.timer status-pacman.path`.
 
 GTK4 and libadwaita apps (Files, the file chooser) read `~/.config/gtk-4.0/gtk.css`.
 `~/.config/gtk-4.0` must be a real directory, not a link into this repository, because
@@ -62,7 +73,8 @@ Arch only:
 - niri, waybar, fuzzel, mako, ghostty
 - fastfetch
 - wl-clipboard, xdg-utils
+- pacman-contrib (checkupdates), arch-audit, less: the Waybar status emblem
 
 Install on Arch:
 
-    sudo pacman -Syu --needed git stow zsh neovim starship tmux ghostty fuzzel mako waybar fastfetch wl-clipboard xdg-utils gitleaks ripgrep fd fzf lazygit tree-sitter-cli gcc make unzip curl nodejs npm python openssh ttf-jetbrains-mono-nerd
+    sudo pacman -Syu --needed git stow zsh neovim starship tmux ghostty fuzzel mako waybar fastfetch wl-clipboard xdg-utils pacman-contrib arch-audit less gitleaks ripgrep fd fzf lazygit tree-sitter-cli gcc make unzip curl nodejs npm python openssh ttf-jetbrains-mono-nerd

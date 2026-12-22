@@ -10,9 +10,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from theme.colour import HexColour
-from theme.outputs import EMBLEM_OUTPUTS, SLOT_TABLES, slots_drawn
+from theme.outputs import SLOT_TABLES, EmblemOutput, slot_table, slots_drawn
 from theme.palette import REQUIRED_SECTIONS
-from theme.render import EMBLEM_GENERATOR, REPOSITORY_ROOT, Target, TargetFile
+from theme.render import (
+    BAR_GENERATOR,
+    EMBLEM_GENERATOR,
+    GENERATOR_OUTPUTS,
+    REPOSITORY_ROOT,
+    Target,
+    TargetFile,
+)
 
 # The only place outside theme/LORE.md and the logo art where these words are written.
 # Matched case-insensitively as whole words; a space also matches "-" and "_".
@@ -28,7 +35,12 @@ LORE_TERMS: tuple[str, ...] = (
 # Targets whose outputs must never reach a package that WSL also stows.
 FASTFETCH_TARGET = "fastfetch"
 ISSUE_TARGET = "issue"
-ARCH_ONLY_TARGETS: tuple[str, ...] = (EMBLEM_GENERATOR, FASTFETCH_TARGET, ISSUE_TARGET)
+ARCH_ONLY_TARGETS: tuple[str, ...] = (
+    EMBLEM_GENERATOR,
+    BAR_GENERATOR,
+    FASTFETCH_TARGET,
+    ISSUE_TARGET,
+)
 ARCH_SYSTEM_DIRECTORY = "system-arch"
 
 # Roles an emblem may not use: what is active now, and every status.
@@ -255,6 +267,85 @@ def svg_problems(
     return problems
 
 
+def bar_icon_problems(
+    *, text: str, point_colour: HexColour, identity_colour: HexColour
+) -> list[str]:
+    """Check that a status icon carries state in the point only.
+
+    What: exactly one rect (the point), filled with its level's colour, and every path
+    (capstone and base) filled with the identity colour.
+    How: colours are lower-cased; the general SVG checks run separately.
+    Why: "the file uses the level's colour" alone would pass if the colour moved from the
+    point to the capstone or base.
+    """
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError:
+        return []  # reported by svg_problems
+    problems: list[str] = []
+    rects = list(root.iter(f"{_SVG_NAMESPACE}rect"))
+    if len(rects) != 1:
+        problems.append(f"has {len(rects)} rects (exactly one point)")
+    for rect in rects:
+        fill = (rect.get("fill") or "").lower()
+        if fill != point_colour.lower():
+            problems.append(f"point is {fill or 'unfilled'}, not its level's {point_colour}")
+    paths = list(root.iter(f"{_SVG_NAMESPACE}path"))
+    if not paths:
+        problems.append("has no capstone or base")
+    for path in paths:
+        fill = (path.get("fill") or "").lower()
+        if fill != identity_colour.lower():
+            problems.append(f"capstone or base is {fill or 'unfilled'}, not {identity_colour}")
+    return problems
+
+
+def _emblem_target_problems(
+    *,
+    target: Target,
+    rendered: dict[Path, str],
+    roles: dict[str, HexColour],
+    forbidden_colours: dict[HexColour, str],
+) -> list[str]:
+    """Check every SVG of a generator target against its own slot table.
+
+    What: the general SVG checks for each file; a status icon may also use its own
+    level's role, if that is a status role (no other, and never `frontier`), and must
+    pass `bar_icon_problems`.
+    How: the exception is scoped by the output entry, not by the file's contents.
+    Why: the bar icons are the only emblem files that carry state.
+    """
+    problems: list[str] = []
+    outputs: tuple[EmblemOutput, ...] = GENERATOR_OUTPUTS[target.generator or ""]
+    for file, emblem_output in zip(target.files, outputs, strict=True):
+        table = slot_table(output=emblem_output)
+        slot_colours = {
+            slot: roles[table[slot]] for slot in slots_drawn(variant=emblem_output.variant)
+        }
+        allowed = forbidden_colours
+        found: list[str] = []
+        if emblem_output.bar_level is not None:
+            point_role = table["point"]
+            if point_role in FORBIDDEN_EMBLEM_ROLES and point_role != "frontier":
+                own = roles[point_role].lower()
+                allowed = {
+                    colour: role for colour, role in forbidden_colours.items() if colour != own
+                }
+            found += bar_icon_problems(
+                text=rendered[file.output],
+                point_colour=roles[table["point"]],
+                identity_colour=roles[table["capstone"]],
+            )
+        found = [
+            *svg_problems(
+                text=rendered[file.output], slot_colours=slot_colours, forbidden_colours=allowed
+            ),
+            *found,
+        ]
+        problems += [f"{file.output}: {problem}" for problem in found]
+    return problems
+
+
 def slot_table_problems() -> list[str]:
     """Report a slot table that names `frontier` or a status role."""
     return [
@@ -285,7 +376,7 @@ def lore_problems(*, targets: list[Target], rendered: dict[str, dict[Path, str]]
 def placement_problems(
     *, targets: list[Target], arch_packages: list[str], shared_packages: list[str]
 ) -> list[str]:
-    """Report an emblem, fastfetch or issue output that could reach WSL.
+    """Report an emblem, status icon, fastfetch or issue output that could reach WSL.
 
     What: each of those targets must exist, declare the `arch` environment and write
     only into a Stow package listed for Arch alone or under `system-arch/`.
@@ -357,8 +448,9 @@ def check_outputs(
     """Check the render of the whole registry and return one message per problem.
 
     What: logo and issue text (size, glyphs, placeholders, escaping), emblem SVGs
-    (XML, square, colours), the slot tables, lore in shared outputs, and the placement
-    of the Arch-only targets. Each message starts with the file it is about.
+    (XML, square, colours; the status icons' point and identity parts), the slot
+    tables, lore in shared outputs, and the placement of the Arch-only targets. Each
+    message starts with the file it is about.
     How: `rendered` maps a target name to its rendered files and must cover every
     target, whatever subset is about to be written.
     Why: these properties belong to the outputs, not the palette, and a render of one
@@ -370,20 +462,10 @@ def check_outputs(
         files = rendered[target.name]
         if target.name in (FASTFETCH_TARGET, ISSUE_TARGET):
             problems += _text_target_problems(target=target, rendered=files)
-        elif target.generator == EMBLEM_GENERATOR:
-            for file, emblem_output in zip(target.files, EMBLEM_OUTPUTS, strict=True):
-                table = SLOT_TABLES[emblem_output.colouring]
-                slot_colours = {
-                    slot: roles[table[slot]] for slot in slots_drawn(variant=emblem_output.variant)
-                }
-                problems += [
-                    f"{file.output}: {problem}"
-                    for problem in svg_problems(
-                        text=files[file.output],
-                        slot_colours=slot_colours,
-                        forbidden_colours=forbidden_colours,
-                    )
-                ]
+        elif target.generator is not None:
+            problems += _emblem_target_problems(
+                target=target, rendered=files, roles=roles, forbidden_colours=forbidden_colours
+            )
     problems += [f"theme/outputs.py: {problem}" for problem in slot_table_problems()]
     problems += lore_problems(targets=targets, rendered=rendered)
     problems += placement_problems(

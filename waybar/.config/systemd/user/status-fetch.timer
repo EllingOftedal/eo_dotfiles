@@ -1,0 +1,11 @@
+# Status emblem: hourly fetch; a missed run (machine off or asleep) runs at the next start.
+[Unit]
+Description=Status emblem: hourly fetch
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

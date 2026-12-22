@@ -1,0 +1,2 @@
+openssl|3.4.1-1|High|arbitrary code execution|CVE-2026-0001,CVE-2026-0002
+curl|8.12.0-1|Medium|denial of service|CVE-2026-0101

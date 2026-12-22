@@ -1,0 +1,3 @@
+22 1 0:22 /@ / rw,relatime shared:1 - btrfs /dev/nvme1n1p2 rw,compress=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/@
+23 22 0:5 / /proc rw,nosuid,nodev,noexec,relatime shared:12 - proc proc rw
+24 22 259:1 / /boot rw,relatime shared:30 - vfat /dev/nvme1n1p1 rw,fmask=0177,dmask=0077

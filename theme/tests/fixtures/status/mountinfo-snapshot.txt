@@ -1,0 +1,2 @@
+22 1 0:22 /@/.snapshots/42/snapshot / ro,relatime shared:1 - btrfs /dev/nvme1n1p2 ro,compress=zstd:3,ssd,space_cache=v2,subvolid=512,subvol=/@/.snapshots/42/snapshot
+23 22 0:5 / /proc rw,nosuid,nodev,noexec,relatime shared:12 - proc proc rw

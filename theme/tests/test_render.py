@@ -218,6 +218,29 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(len(EMBLEM_OUTPUTS), 10)
         self.assertTrue(all(file.template is None and file.header for file in emblem.files))
 
+    def test_bar_icons_are_four_fitted_split_emblems(self) -> None:
+        """The status icons: one per level, 24 px, square, with a 4 px point."""
+        (bar,) = [target for target in load_targets() if target.name == "emblem-bar"]
+        self.assertEqual(
+            [str(file.output) for file in bar.files],
+            [
+                f"waybar/.config/waybar/status/emblem-bar-{level}.svg"
+                for level in ("nominal", "updates", "attention", "critical")
+            ],
+        )
+        self.assertEqual(bar.environment, "arch")
+        palette = load_palette()
+        context = build_context(
+            theme_name=palette.name,
+            colours=derive_colours(palette=palette),
+            font_family=palette.typography.family,
+            font_size=palette.typography.size,
+        )
+        for output, text in render_target(target=bar, context=context).items():
+            with self.subTest(output=output):
+                self.assertIn('viewBox="0 0 24.0000 24.0000" width="24" height="24"', text)
+                self.assertIn('width="4.0000" height="4.0000"', text)
+
     def test_escaped_files_double_every_backslash(self) -> None:
         """A `double_backslashes` file is its raw sibling with each backslash written twice."""
         palette = load_palette()
@@ -246,7 +269,9 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual({target.name for target in generate_only}, {"emblem", "issue"})
         for target in generate_only:
             lines = [
-                line for line in listing.getvalue().splitlines() if line.startswith(target.name)
+                line
+                for line in listing.getvalue().splitlines()
+                if line.split(maxsplit=1)[0] == target.name
             ]
             self.assertEqual(len(lines), len(target.files))
             for line in lines:

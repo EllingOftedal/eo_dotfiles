@@ -20,6 +20,13 @@ window#waybar.hidden {
     margin: 0 4px;
 }
 
+/* The status emblem is an image (scripts/status.py picks the icon); spacing only. */
+#image.status {
+    padding: 0;
+    margin: 0 0 0 8px;
+    background-color: transparent;
+}
+
 /* Every module on the right: flat secondary text on the bar. */
 #cpu,
 #memory,
