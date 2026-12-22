@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from theme.checks import check_outputs, load_package_list
 from theme.colour import HexColour
 from theme.derive import (
     DERIVATION_SOURCE_ROLES,
@@ -13,6 +14,7 @@ from theme.derive import (
     derive_diagnostic_tints,
     derive_diff_tints,
 )
+from theme.outputs import SLOT_TABLE_ROLES, add_slot_colours
 from theme.palette import Palette, load_palette
 from theme.reload import (
     ReloadResult,
@@ -52,13 +54,18 @@ def format_result(*, result: RuleResult) -> str:
 
 
 def derive_colours(*, palette: Palette) -> dict[str, HexColour]:
-    """Return the palette roles together with every derived colour, in one namespace."""
-    return {
-        **palette.roles,
-        **derive_ansi_colours(roles=palette.roles),
-        **derive_diff_tints(roles=palette.roles),
-        **derive_diagnostic_tints(roles=palette.roles),
-    }
+    """Return the palette roles, every derived colour and the emblem slots, in one namespace.
+
+    A slot name that collides with a role or a derived colour raises `ValueError`.
+    """
+    return add_slot_colours(
+        colours={
+            **palette.roles,
+            **derive_ansi_colours(roles=palette.roles),
+            **derive_diff_tints(roles=palette.roles),
+            **derive_diagnostic_tints(roles=palette.roles),
+        }
+    )
 
 
 def validate_palette(*, palette: Palette) -> list[RuleResult]:
@@ -85,16 +92,61 @@ def report_validation(*, palette: Palette, show_all: bool) -> bool:
     return not failures
 
 
+def render_registry(*, palette: Palette) -> tuple[list[Target], dict[str, dict[Path, str]]]:
+    """Render every target of the registry in memory.
+
+    What: returns the targets and, per target name, the rendered text of each file.
+    How: one substitution context for all of them; nothing is written.
+    Why: the output checks need the whole render, whatever subset is then written.
+    """
+    context = build_context(
+        theme_name=palette.name,
+        colours=derive_colours(palette=palette),
+        font_family=palette.typography.family,
+        font_size=palette.typography.size,
+    )
+    targets = load_targets()
+    return targets, {
+        target.name: render_target(target=target, context=context) for target in targets
+    }
+
+
+def find_output_problems(
+    *, palette: Palette, targets: list[Target], rendered: dict[str, dict[Path, str]]
+) -> list[str]:
+    """Run the output checks against the Stow package lists of this repository."""
+    return check_outputs(
+        targets=targets,
+        rendered=rendered,
+        roles=palette.roles,
+        arch_packages=load_package_list(environment="arch"),
+        shared_packages=load_package_list(environment="shared"),
+    )
+
+
+def report_output_checks(*, problems: list[str], rendered: dict[str, dict[Path, str]]) -> None:
+    """Print one line per output problem, then the count of files checked."""
+    for problem in problems:
+        print(f"{'FAIL':<9}{problem}")
+    file_count = sum(len(files) for files in rendered.values())
+    print(f"outputs: {file_count} files, {len(problems)} failed")
+
+
 def run_validate(*, show_all: bool) -> int:
-    """Validate the palette, list unused roles and return the process exit code."""
+    """Validate the palette and the rendered outputs, list unused roles, return the exit code."""
     palette = load_palette()
     may_render = report_validation(palette=palette, show_all=show_all)
+    targets, rendered = render_registry(palette=palette)
+    problems = find_output_problems(palette=palette, targets=targets, rendered=rendered)
+    report_output_checks(problems=problems, rendered=rendered)
     unused_roles = find_unused_roles(
-        targets=load_targets(), roles=set(palette.roles), consumed=set(DERIVATION_SOURCE_ROLES)
+        targets=targets,
+        roles=set(palette.roles),
+        consumed=set(DERIVATION_SOURCE_ROLES | SLOT_TABLE_ROLES),
     )
     if unused_roles:
         print(f"advisory roles not used by any template: {', '.join(unused_roles)}")
-    return 0 if may_render else 1
+    return 0 if may_render and not problems else 1
 
 
 def run_list() -> int:
@@ -102,19 +154,27 @@ def run_list() -> int:
     for target in load_targets():
         if target.manual_install is not None:
             effect = f"manual: {target.manual_install}"
+        elif target.generate_only:
+            effect = "generated only, not installed"
         elif target.reload is not None:
             effect = f"reload: {' '.join(target.reload)}"
         else:
             effect = "no reload needed"
-        print(f"{target.name:<16}{target.environment:<9}{target.output}  ({effect})")
+        for file in target.files:
+            print(f"{target.name:<16}{target.environment:<9}{file.output}  ({effect})")
     return 0
 
 
-def select_targets(*, target_name: str | None, environment: str | None) -> list[Target]:
-    """Return the registry targets matching the optional name and environment filters."""
+def select_targets(
+    *, target_name: str | None, environment: str | None, targets: list[Target] | None = None
+) -> list[Target]:
+    """Return the targets matching the optional name and environment filters.
+
+    Without `targets` the registry is loaded.
+    """
     return [
         target
-        for target in load_targets()
+        for target in (load_targets() if targets is None else targets)
         if target_name in (None, target.name) and environment in (None, target.environment)
     ]
 
@@ -180,9 +240,10 @@ def run_render(
     of the targets that changed are reloaded afterwards (with `dry_run`: listed only).
     With `notify` the outcome is also sent as a desktop notification. Returns the exit
     code: 0 on success, 1 when validation blocks rendering, `check` finds a stale
-    output or a reload fails.
-    How: the palette is validated first; a required failure stops everything unless
-    `allow_failures` is set. Files are rewritten only when their content changes.
+    output, the output checks fail or a reload fails.
+    How: the palette is validated first, then the whole registry is rendered in memory
+    and checked, whatever targets were selected; a failure of either stops everything
+    unless `allow_failures` is set. Files are rewritten only when their content changes.
     `runner` and `socket_finder` are the only way out to other processes.
     Why: outputs are committed and, on Arch, live as soon as they are written, so the
     command must be able to show or verify a change without making it.
@@ -202,47 +263,56 @@ def run_render(
                 runner=runner,
             )
         return 1
-    targets = select_targets(target_name=target_name, environment=environment)
+    # Render everything before writing anything: a template error must not leave a
+    # partial render in packages that are live.
+    all_targets, rendered = render_registry(palette=palette)
+    problems = find_output_problems(palette=palette, targets=all_targets, rendered=rendered)
+    report_output_checks(problems=problems, rendered=rendered)
+    if problems and not allow_failures:
+        print("not rendering: fix the failed output checks or pass --allow-failures")
+        if notify:
+            send_notification(
+                summary="Theme: not rendered",
+                body=problems[0],
+                urgency="critical",
+                expire_milliseconds=0,
+                runner=runner,
+            )
+        return 1
+    targets = select_targets(target_name=target_name, environment=environment, targets=all_targets)
     if not targets:
         print("no target matches")
         return 1
 
-    context = build_context(
-        theme_name=palette.name,
-        colours=derive_colours(palette=palette),
-        font_family=palette.typography.family,
-        font_size=palette.typography.size,
-    )
-    # Render everything before writing anything: a template error must not leave a
-    # partial render in packages that are live.
-    rendered_targets = [
-        (target, render_target(target=target, context=context)) for target in targets
-    ]
     stale_targets: list[str] = []
     changed_targets: list[Target] = []
-    for target, rendered in rendered_targets:
-        output_path = output_root / target.output
-        current = output_path.read_text(encoding="utf-8") if output_path.exists() else None
-        if rendered == current:
-            print(f"unchanged  {target.output}")
-            continue
-        stale_targets.append(target.name)
-        changed_targets.append(target)
-        if check:
-            print(f"stale      {target.output}")
-        elif dry_run:
-            sys.stdout.writelines(
-                difflib.unified_diff(
-                    (current or "").splitlines(keepends=True),
-                    rendered.splitlines(keepends=True),
-                    fromfile=str(target.output),
-                    tofile=f"{target.output} (rendered)",
+    for target in targets:
+        target_changed = False
+        for output, text in rendered[target.name].items():
+            output_path = output_root / output
+            current = output_path.read_text(encoding="utf-8") if output_path.exists() else None
+            if text == current:
+                print(f"unchanged  {output}")
+                continue
+            target_changed = True
+            if check:
+                print(f"stale      {output}")
+            elif dry_run:
+                sys.stdout.writelines(
+                    difflib.unified_diff(
+                        (current or "").splitlines(keepends=True),
+                        text.splitlines(keepends=True),
+                        fromfile=str(output),
+                        tofile=f"{output} (rendered)",
+                    )
                 )
-            )
-        else:
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text(rendered, encoding="utf-8", newline="\n")
-            print(f"wrote      {target.output}")
+            else:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(text, encoding="utf-8", newline="\n")
+                print(f"wrote      {output}")
+        if target_changed:
+            stale_targets.append(target.name)
+            changed_targets.append(target)
     if check:
         if stale_targets:
             print(f"stale outputs: {', '.join(stale_targets)}; run `python -m theme render`")

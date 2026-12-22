@@ -202,13 +202,30 @@ The hierarchy under "Syntax" above is enforced as `lightness_floor` and `lightne
 | Environment | What it covers |
 |---|---|
 | `shared` | Stow packages used on Arch and WSL (`packages/shared.txt`) |
-| `arch` | Stow packages for Arch only (`packages/arch.txt`), plus manual fragments in `system-arch/` |
+| `arch` | Stow packages for Arch only (`packages/arch.txt`), plus manual fragments and generate-only files in `system-arch/` |
 | `windows` | files for the WSL host, outside Stow (`system-windows/`) |
 
 Rendering happens on Arch only. Outputs are committed and reach WSL through git. Shared templates use only long-standing options of each tool; WSL tool versions are recorded here only if something breaks there.
 
 ## Generated files
 
-- Rendered files start with a "generated, do not edit" header and are changed only through their template or the palette.
+- Rendered files start with a "generated, do not edit" header and are changed only through their template or the palette. Files that a program displays verbatim carry no header: the fastfetch logos and the issue files. The registry marks them `header = false`.
+- A target is one file, several files (`files`), or files produced by code (`generator`): see the head of `theme/targets.toml`. A `generate_only` target is rendered under `system-arch/` and installed nowhere.
 - Rendering is deterministic: no timestamps, stable ordering.
 - On Arch, a render into a folded Stow package is live immediately.
+
+## Emblem and logo
+
+- The emblem's geometry is `theme/emblem.py`; it takes resolved colours and knows no roles. Which role colours which part is one slot -> role table per colouring in `theme/outputs.py`:
+
+  | Slot | Default | Two-tone |
+  |---|---|---|
+  | capstone | `accent_primary` | `accent_primary` |
+  | base (the whole triangle in the `whole` variant) | `accent_primary` | `fg` |
+  | point | `accent_primary` | `accent_primary` |
+
+- The fastfetch logo's `$1`-`$3` are the same slots, through the context names `slot_capstone`, `slot_base` and `slot_point` (default table). `$4` is `fg` and `$5` is `fg_dim`; keys are `fg_dim` and the title is `accent_primary`. Colours are written as `38;2;R;G;B`, which every fastfetch version reads.
+- A logo is identity, not state: no slot may use `frontier` (rule 1) or a status role. Enforced on the slot tables and on every colour in the SVGs.
+- The emblem, the fastfetch files and the issue files are Arch-only. They carry the lore (`theme/LORE.md`), which shared outputs must not: `validate` scans every shared output's text and path for the lore terms and checks where these three targets write.
+- `python -m theme validate` and every `render` check the in-memory render of the whole registry: logo and issue size, glyphs, placeholders and escaping; SVG well-formedness, square viewBox, transparency and colours. A failure blocks the render like a failed palette rule.
+- fastfetch runs once per graphical session, in the first interactive terminal (`env-arch/.config/zsh/env.zsh`), and never on WSL. `FASTFETCH_GREETING=window` shows it in every new terminal that is not nested instead; `off` disables it.

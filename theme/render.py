@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import HexColour, hex_to_rgb_bytes
+from theme.outputs import EMBLEM_OUTPUTS, render_emblem
 
 FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_sgr", "_red", "_green", "_blue")
 
@@ -16,6 +17,17 @@ DEFAULT_REGISTRY_PATH = THEME_DIRECTORY / "targets.toml"
 TEMPLATES_DIRECTORY = THEME_DIRECTORY / "templates"
 
 type Environment = Literal["arch", "shared", "windows"]
+
+# The first line of every rendered file that carries a header, behind the comment
+# marker of its format. Templates spell it out; generated files are given it.
+GENERATED_HEADER = (
+    "Generated from theme/palette.toml ({theme_name}) by `python -m theme render`. Do not edit."
+)
+
+# A `generator` names code that produces a target's files instead of a template.
+# Unknown names are rejected when the registry loads.
+EMBLEM_GENERATOR = "emblem"
+GENERATORS: frozenset[str] = frozenset({EMBLEM_GENERATOR})
 
 # A `reload` whose first word starts with "@" is not a program: it names a reload that
 # `theme.reload` implements itself. Unknown markers are rejected when the registry loads.
@@ -35,40 +47,78 @@ class ThemeTemplate(string.Template):
     delimiter = "@@"
 
 
-class TargetEntry(TypedDict):
-    """One target as written in the registry file."""
+class FileEntry(TypedDict):
+    """One file of a multi-file target as written in the registry file."""
 
     template: str
     output: str
+    header: NotRequired[bool]
+    double_backslashes: NotRequired[bool]
+
+
+class TargetEntry(TypedDict):
+    """One target as written in the registry file.
+
+    Exactly one of three forms: `template` with `output` (one file), `files` (several
+    files), or `generator` with `output_directory` (files produced by code).
+    """
+
+    template: NotRequired[str]
+    output: NotRequired[str]
+    files: NotRequired[list[FileEntry]]
+    generator: NotRequired[str]
+    output_directory: NotRequired[str]
     environment: Environment
     reload: NotRequired[list[str]]
     reload_absent_exit_codes: NotRequired[list[int]]
     reload_absent_stderr: NotRequired[list[str]]
     manual_install: NotRequired[str]
+    generate_only: NotRequired[bool]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TargetFile:
+    """One rendered file of a target.
+
+    What: the template it comes from (none for a generated file) and where it goes,
+    relative to the output root.
+    How: `header` says whether the file carries the generated-file header;
+    `double_backslashes` writes every backslash of the rendered text twice.
+    Why: some files are shown verbatim by the program that reads them (a logo, an issue
+    file), so they cannot hold a comment, and agetty needs its backslashes escaped.
+    """
+
+    template: Path | None
+    output: Path
+    header: bool
+    double_backslashes: bool
 
 
 @dataclass(frozen=True, kw_only=True)
 class Target:
-    """One rendered file: where its template is, where it goes and how it takes effect.
+    """One registry entry: its files, where they go and how they take effect.
 
-    What: a registry entry with paths resolved relative to the templates directory
+    What: one or more files with paths resolved relative to the templates directory
     (`template`) and to the output root (`output`).
-    How: `reload` is the command that makes a running app pick the file up, and the
+    How: `generator` names the code that produces the files when they have no template.
+    `reload` is the command that makes a running app pick the files up, and the
     `reload_absent_*` fields are how that command says the app is not running (exit
     codes, fragments of stderr); `manual_install` marks files that are copied by hand
-    outside Stow.
+    outside Stow; `generate_only` marks files that are rendered into the repository
+    and installed nowhere.
     Why: everything app-specific about rendering is data, so adding an app means adding
     a template and a registry entry, not code.
     """
 
     name: str
-    template: Path
-    output: Path
+    files: tuple[TargetFile, ...]
+    generator: str | None
     environment: Environment
     reload: list[str] | None
     reload_absent_exit_codes: tuple[int, ...]
     reload_absent_stderr: tuple[str, ...]
     manual_install: str | None
+    generate_only: bool
 
 
 def _checked_reload(*, name: str, reload: list[str] | None) -> list[str] | None:
@@ -83,20 +133,95 @@ def _checked_reload(*, name: str, reload: list[str] | None) -> list[str] | None:
     return reload
 
 
+def _target_files(*, name: str, entry: TargetEntry) -> tuple[TargetFile, ...]:
+    """Return the files of one registry entry, rejecting a mixed or incomplete form.
+
+    What: one file for `template` + `output`, the listed files for `files`, and for a
+    `generator` the generator's own file list joined onto `output_directory`.
+    How: exactly one form may be present and it must be complete; an unknown generator
+    name, an empty `files` list or a path written twice raises `ValueError`.
+    Why: a generator's outputs are known here, without rendering, so listing, placement
+    checks and tests see every path the render will write.
+    """
+    single = "template" in entry or "output" in entry
+    several = "files" in entry
+    generated = "generator" in entry or "output_directory" in entry
+    if single + several + generated != 1:
+        raise ValueError(
+            f"target {name}: needs exactly one of template + output, files, "
+            "or generator + output_directory"
+        )
+    if single:
+        if "template" not in entry or "output" not in entry:
+            raise ValueError(f"target {name}: template and output go together")
+        files = [
+            TargetFile(
+                template=TEMPLATES_DIRECTORY / entry["template"],
+                output=Path(entry["output"]),
+                header=True,
+                double_backslashes=False,
+            )
+        ]
+    elif several:
+        files = [
+            TargetFile(
+                template=TEMPLATES_DIRECTORY / file_entry["template"],
+                output=Path(file_entry["output"]),
+                header=file_entry.get("header", True),
+                double_backslashes=file_entry.get("double_backslashes", False),
+            )
+            for file_entry in entry["files"]
+        ]
+    else:
+        if "generator" not in entry or "output_directory" not in entry:
+            raise ValueError(f"target {name}: generator and output_directory go together")
+        if entry["generator"] not in GENERATORS:
+            known = ", ".join(sorted(GENERATORS))
+            raise ValueError(
+                f"target {name}: unknown generator {entry['generator']} (known: {known})"
+            )
+        files = [
+            TargetFile(
+                template=None,
+                output=Path(entry["output_directory"]) / emblem_output.file_name,
+                header=True,
+                double_backslashes=False,
+            )
+            for emblem_output in EMBLEM_OUTPUTS
+        ]
+    if not files:
+        raise ValueError(f"target {name}: files is empty")
+    outputs = [file.output for file in files]
+    if len(set(outputs)) != len(outputs):
+        raise ValueError(f"target {name}: an output path is listed twice")
+    return tuple(files)
+
+
+def _checked_generate_only(*, name: str, entry: TargetEntry) -> bool:
+    """Return `generate_only`, rejecting it next to `manual_install` or `reload`."""
+    generate_only = entry.get("generate_only", False)
+    if generate_only and ("manual_install" in entry or "reload" in entry):
+        raise ValueError(
+            f"target {name}: generate_only cannot be combined with manual_install or reload"
+        )
+    return generate_only
+
+
 def load_targets(*, registry_path: Path = DEFAULT_REGISTRY_PATH) -> list[Target]:
-    """Read the target registry, sorted by target name; a malformed reload raises `ValueError`."""
+    """Read the target registry, sorted by target name; a malformed entry raises `ValueError`."""
     with registry_path.open("rb") as registry_file:
         registry: dict[str, TargetEntry] = tomllib.load(registry_file)
     return [
         Target(
             name=name,
-            template=TEMPLATES_DIRECTORY / entry["template"],
-            output=Path(entry["output"]),
+            files=_target_files(name=name, entry=entry),
+            generator=entry.get("generator"),
             environment=entry["environment"],
             reload=_checked_reload(name=name, reload=entry.get("reload")),
             reload_absent_exit_codes=tuple(entry.get("reload_absent_exit_codes", ())),
             reload_absent_stderr=tuple(entry.get("reload_absent_stderr", ())),
             manual_install=entry.get("manual_install"),
+            generate_only=_checked_generate_only(name=name, entry=entry),
         )
         for name, entry in sorted(registry.items())
     ]
@@ -133,19 +258,42 @@ def build_context(
     return context
 
 
-def render_target(*, target: Target, context: dict[str, str]) -> str:
-    """Render one target's template; an unknown placeholder raises `KeyError`."""
-    template_text = target.template.read_text(encoding="utf-8")
-    return ThemeTemplate(template_text).substitute(context)
+def render_target(*, target: Target, context: dict[str, str]) -> dict[Path, str]:
+    """Render every file of one target; an unknown placeholder raises `KeyError`.
+
+    What: returns the rendered text per output path, in the target's file order.
+    How: a template is substituted from the context and, if the file asks for it, has
+    its backslashes doubled; a generator target is handed the context as its role ->
+    colour mapping and the header line with the theme name filled in.
+    Why: callers render everything in memory first and decide afterwards what to write.
+    """
+    if target.generator == EMBLEM_GENERATOR:
+        header = GENERATED_HEADER.format(theme_name=context["theme_name"])
+        return {
+            file.output: render_emblem(output=emblem_output, colours=context, header=header)
+            for file, emblem_output in zip(target.files, EMBLEM_OUTPUTS, strict=True)
+        }
+    rendered: dict[Path, str] = {}
+    for file in target.files:
+        if file.template is None:
+            raise ValueError(f"target {target.name}: {file.output} has no template")
+        text = ThemeTemplate(file.template.read_text(encoding="utf-8")).substitute(context)
+        if file.double_backslashes:
+            text = text.replace("\\", "\\\\")
+        rendered[file.output] = text
+    return rendered
 
 
 def find_unused_roles(*, targets: list[Target], roles: set[str], consumed: set[str]) -> list[str]:
-    """Return the roles that no template references and no derivation consumes."""
+    """Return the roles that no template references and no derivation or slot table consumes."""
     referenced: set[str] = set()
     for target in targets:
-        template = ThemeTemplate(target.template.read_text(encoding="utf-8"))
-        for identifier in template.get_identifiers():
-            for suffix in FORMAT_SUFFIXES:
-                identifier = identifier.removesuffix(suffix)
-            referenced.add(identifier)
+        for file in target.files:
+            if file.template is None:
+                continue
+            template = ThemeTemplate(file.template.read_text(encoding="utf-8"))
+            for identifier in template.get_identifiers():
+                for suffix in FORMAT_SUFFIXES:
+                    identifier = identifier.removesuffix(suffix)
+                referenced.add(identifier)
     return sorted(roles - referenced - consumed)

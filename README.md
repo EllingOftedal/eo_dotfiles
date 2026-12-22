@@ -28,6 +28,14 @@ On niri, `Mod+Shift+T` renders and reloads the apps whose files changed;
 Shell colours (`ls`, eza, completion, command-line highlighting) live in `~/.dircolors`
 and `~/.zsh-theme.zsh`; an open shell picks up a new render with `source ~/.zsh-theme.zsh`.
 
+fastfetch (Arch only) shows the logo once per graphical session, in the first terminal:
+`~/.config/zsh/env.zsh` runs it when `~/.config/fastfetch/logo.txt` exists, so it starts
+with `stow -v fastfetch`. `FASTFETCH_GREETING` chooses when: `session` (default), `window`
+(every new terminal that is not nested in tmux, Neovim or another shell; tabs and splits
+count as new terminals) or `off`. Set it in niri's `environment` block, or change the
+default in `env.zsh`. Preview any time with `fastfetch`. The emblem SVGs and issue
+files in `system-arch/` are generated only; see `system-arch/INSTALL.md`.
+
 GTK4 and libadwaita apps (Files, the file chooser) read `~/.config/gtk-4.0/gtk.css`.
 `~/.config/gtk-4.0` must be a real directory, not a link into this repository, because
 GTK writes bookmarks and settings there: `mkdir -p ~/.config/gtk-4.0 && stow --no-folding -v gtk`.
@@ -52,8 +60,9 @@ Shared:
 
 Arch only:
 - niri, waybar, fuzzel, mako, ghostty
+- fastfetch
 - wl-clipboard, xdg-utils
 
 Install on Arch:
 
-    sudo pacman -Syu --needed git stow zsh neovim starship tmux ghostty fuzzel mako waybar wl-clipboard xdg-utils gitleaks ripgrep fd fzf lazygit tree-sitter-cli gcc make unzip curl nodejs npm python openssh ttf-jetbrains-mono-nerd
+    sudo pacman -Syu --needed git stow zsh neovim starship tmux ghostty fuzzel mako waybar fastfetch wl-clipboard xdg-utils gitleaks ripgrep fd fzf lazygit tree-sitter-cli gcc make unzip curl nodejs npm python openssh ttf-jetbrains-mono-nerd
