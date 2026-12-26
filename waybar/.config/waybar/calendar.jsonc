@@ -1,0 +1,20 @@
+// Generated from theme/palette.toml (directorate-sodium) by `python -m theme render`. Do not edit.
+// Template: theme/templates/waybar-calendar.jsonc
+// Included by config.jsonc. The clock's calendar tooltip is Pango markup, which needs
+// colour values: today is the calendar's "you are here", so it is frontier (theme/SPEC.md).
+{
+    "clock#date": {
+        "calendar": {
+            "format": {
+                "today": "<span color='#ff8a2a'><b><u>{}</u></b></span>"
+            }
+        }
+    },
+    "clock": {
+        "calendar": {
+            "format": {
+                "today": "<span color='#ff8a2a'><b><u>{}</u></b></span>"
+            }
+        }
+    }
+}

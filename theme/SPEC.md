@@ -51,6 +51,8 @@ Per-app meaning of `visited`:
 
 - niri: the last-focused window on each inactive monitor (the inactive focus ring).
 - Waybar: occupied workspaces (a filled node) and the connectors between them; on a monitor without focus, the visible workspace (a ringed node).
+
+Waybar's clock: the time is `accent_primary`, the emblem's identity colour, and the date `fg_dim`. In the calendar tooltip, today is `frontier` (bold, underlined): the calendar's "you are here". It shows only while the tooltip is open, so it is a second `frontier` mark beside the focused workspace for that time, as Neovim's line number and mode block are. Pango markup takes colour values, so the mark is rendered into `waybar/.config/waybar/calendar.jsonc`, which `config.jsonc` includes.
 - Yazi: the row in the parent pane that leads to the current directory.
 
 **GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now". Surfaces follow the base roles: window and content `bg`, bars `bg_alt`, sidebars, cards, popovers and dialogs `surface`, text `fg`. Destructive and error are `error`, warning is `warn`, success is `ok`, each with `bg` as the text on the filled colour.

@@ -3,6 +3,10 @@
 // the comment on each line names them. An icon is wider than its cell in this family,
 // so every icon is followed by a space. Colours are set by role in style.css.
 {
+    // The calendar's mark for today is Pango markup, which takes colour values, not role
+    // names: it is rendered from the theme palette into calendar.jsonc. An included file
+    // only adds keys this file does not set, so the clock blocks below keep theirs.
+    "include": ["~/.config/waybar/calendar.jsonc"],
     "height": 30,
     "spacing": 0, // gaps between modules and clusters are margins in style.css
     "modules-left": [
@@ -147,7 +151,11 @@
         "tooltip-format-disabled": "Bluetooth disabled",
         "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
         "tooltip-format-enumerate-connected": "{device_alias}",
-        "tooltip-format-enumerate-connected-battery": "{device_alias} {device_battery_percentage}%"
+        "tooltip-format-enumerate-connected-battery": "{device_alias} {device_battery_percentage}%",
+        // Pair and connect in bluetui (scan with s); the window floats by a niri rule on its
+        // title. A right click switches the radio on or off.
+        "on-click": "ghostty --title=bluetui -e bluetui",
+        "on-click-right": "rfkill toggle bluetooth"
     },
     "network": {
         "format-wifi": "{icon} ",

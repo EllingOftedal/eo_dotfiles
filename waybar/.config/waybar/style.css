@@ -121,9 +121,10 @@ window#waybar.hidden {
     color: @fg_muted;
 }
 
-/* The time is the one piece of primary text on the bar; the date stays secondary. */
+/* The time is in the emblem's identity colour, matching the status emblem at the other
+   end of the cluster; the date stays secondary. */
 #clock {
-    color: @fg;
+    color: @accent_primary;
 }
 
 #clock.date {
