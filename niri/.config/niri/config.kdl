@@ -329,10 +329,11 @@ window-rule {
     open-floating true
 }
 
-// Terminal popups launched from Waybar: Bluetooth (bluetui) and the status report.
-// Waybar starts them with ghostty --title, which ghostty keeps fixed.
+// Terminal popups launched from Waybar: Bluetooth (bluetui), Wi-Fi (nmtui-connect) and
+// the status report. Waybar starts them with ghostty --title, which ghostty keeps fixed.
 window-rule {
     match title="^bluetui$"
+    match title="^nmtui$"
     match title="^status$"
     open-floating true
     default-column-width { fixed 900; }

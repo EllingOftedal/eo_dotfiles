@@ -117,7 +117,8 @@ window#waybar.hidden {
 #mpris.paused,
 #wireplumber.muted,
 #bluetooth.off,
-#bluetooth.disabled {
+#bluetooth.disabled,
+#network.disabled {
     color: @fg_muted;
 }
 

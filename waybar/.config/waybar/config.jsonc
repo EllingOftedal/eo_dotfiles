@@ -163,10 +163,16 @@
         "format-ethernet": "󰈀 ", // md-ethernet
         "format-linked": "󰈀 ",
         "format-disconnected": "󰖪 ", // md-wifi_off
+        "format-disabled": "󰖪 ",
         "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ifname}: {ipaddr}/{cidr}",
         "tooltip-format-ethernet": "{ifname}: {ipaddr}/{cidr}",
         "tooltip-format-linked": "{ifname}: no address",
-        "tooltip-format-disconnected": "Disconnected"
+        "tooltip-format-disconnected": "Disconnected",
+        "tooltip-format-disabled": "Wi-Fi off",
+        // Pick a network in nmtui-connect; the window floats by a niri rule on its title.
+        // A right click switches Wi-Fi on or off.
+        "on-click": "ghostty --title=nmtui -e nmtui-connect",
+        "on-click-right": "rfkill toggle wlan"
     },
     "power-profiles-daemon": {
         "format": "{icon} ",
