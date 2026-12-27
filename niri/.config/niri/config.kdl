@@ -329,6 +329,17 @@ window-rule {
     open-floating true
 }
 
+// Terminal popups launched from Waybar: Bluetooth (bluetui), Wi-Fi (nmtui-connect) and
+// the status report. Waybar starts them with ghostty --title, which ghostty keeps fixed.
+window-rule {
+    match title="^bluetui$"
+    match title="^nmtui$"
+    match title="^status$"
+    open-floating true
+    default-column-width { fixed 900; }
+    default-window-height { fixed 600; }
+}
+
 // Example: block out two password managers from screen capture.
 // (This example rule is commented out with a "/-" in front.)
 /-window-rule {

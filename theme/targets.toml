@@ -180,6 +180,22 @@ environment = "arch"
 reload = ["pkill", "-USR2", "-x", "waybar"]
 reload_absent_exit_codes = [1]
 
+# Today's mark in the clock's calendar tooltip (Pango markup needs colour values). Waybar
+# reads it through "include" in config.jsonc and rereads it when signalled.
+[waybar-calendar]
+template = "waybar-calendar.jsonc"
+output = "waybar/.config/waybar/calendar.jsonc"
+environment = "arch"
+reload = ["pkill", "-USR2", "-x", "waybar"]
+reload_absent_exit_codes = [1]
+
+# Colours for the newt dialog Waybar opens on the Wi-Fi click (nmtui-connect). Read when
+# the dialog starts, so no reload.
+[waybar-newt]
+template = "newt-colors.conf"
+output = "waybar/.config/waybar/newt-colors.conf"
+environment = "arch"
+
 [waybar-status]
 template = "waybar-status-palette.toml"
 output = "waybar/.config/waybar/status-palette.toml"

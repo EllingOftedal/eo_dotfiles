@@ -59,11 +59,11 @@ class RegistryReloadTests(unittest.TestCase):
     """The registry's reload entries are well formed."""
 
     def test_targets_sharing_a_command_share_one_step(self) -> None:
-        """Waybar has two rendered files and must be signalled once."""
+        """Waybar has three rendered files and must be signalled once."""
         steps = plan_reloads(targets=load_targets())
         waybar_steps = [step for step in steps if "waybar" in step.command]
         self.assertEqual(len(waybar_steps), 1)
-        self.assertEqual(waybar_steps[0].targets, ("waybar", "waybar-nodes"))
+        self.assertEqual(waybar_steps[0].targets, ("waybar", "waybar-calendar", "waybar-nodes"))
         self.assertEqual(len({step.command for step in steps}), len(steps))
 
     def test_targets_without_reload_are_not_planned(self) -> None:

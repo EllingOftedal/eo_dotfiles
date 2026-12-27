@@ -51,6 +51,10 @@ Per-app meaning of `visited`:
 
 - niri: the last-focused window on each inactive monitor (the inactive focus ring).
 - Waybar: occupied workspaces (a filled node) and the connectors between them; on a monitor without focus, the visible workspace (a ringed node).
+
+Waybar's clock: the time is `accent_primary`, the emblem's identity colour, and the date `fg_dim`. In the calendar tooltip, today is `frontier` (bold, underlined): the calendar's "you are here". It shows only while the tooltip is open, so it is a second `frontier` mark beside the focused workspace for that time, as Neovim's line number and mode block are. Pango markup takes colour values, so the mark is rendered into `waybar/.config/waybar/calendar.jsonc`, which `config.jsonc` includes.
+
+newt dialogs (nmtui-connect, opened from Waybar's Wi-Fi icon) use the roles directly: S-Lang takes `#RRGGBB` in a true-colour terminal, so they do not go through the ANSI slots. The dialog is `surface` on `bg` with a `line` frame, the drop shadow is `bg` (invisible), text is `fg_dim` and the title `accent_primary`. The current row of the focused list is `fg` on `selection`, and the list's frame turns `fg`; while a button has focus, the row it acts on stays `fg` without the band among `fg_dim` rows. An entry field is `fg` on `selection`. Only the focused button is `frontier`, as text without a fill (newt draws a focused compact button with its `button` set). newt draws a list's scrollbar and its unfocused frame in the rows' own set, so they stay `fg_dim`; the scrollbar cannot be hidden. An invalid value is `error`. Rendered into `waybar/.config/waybar/newt-colors.conf`.
 - Yazi: the row in the parent pane that leads to the current directory.
 
 **GTK accent.** In GTK4 and libadwaita apps the toolkit's accent is `route`, with `bg` on it: the accent marks what is chosen or switched on (selected files, switches, checkboxes, suggested buttons, links). Deliberate exception: GTK draws focus rings in the accent too, so keyboard focus there is `route`, not `frontier`; the toolkit has one colour for both, and `frontier` on every selected element at once would break "one thing is active now". Surfaces follow the base roles: window and content `bg`, bars `bg_alt`, sidebars, cards, popovers and dialogs `surface`, text `fg`. Destructive and error are `error`, warning is `warn`, success is `ok`, each with `bg` as the text on the filled colour.
@@ -154,6 +158,9 @@ Rules are data in `palette.toml` under `[validation]`. The structure of the file
 | `error` | `bg_alt` | 4.5 |
 | `route` | `bg_alt` | 4.5 |
 | `frontier` | `selection` | 4.5 |
+| `frontier` | `surface` | 4.5 |
+| `accent_primary` | `surface` | 4.5 |
+| `error` | `surface` | 4.5 |
 | `route` | `selection` | 4.5 |
 | `visited` | `surface` | 3 |
 | `bg` | `info` | 4.5 |
