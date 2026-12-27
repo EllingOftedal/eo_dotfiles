@@ -170,8 +170,10 @@
         "tooltip-format-disconnected": "Disconnected",
         "tooltip-format-disabled": "Wi-Fi off",
         // Pick a network in nmtui-connect; the window floats by a niri rule on its title.
-        // A right click switches Wi-Fi on or off.
-        "on-click": "ghostty --title=nmtui -e nmtui-connect",
+        // Its colours are rendered from the theme into newt-colors.conf; the variables are
+        // set inside -e so they reach nmtui even if Ghostty opens the window in a running
+        // instance. A right click switches Wi-Fi on or off.
+        "on-click": "ghostty --title=nmtui -e env NEWT_COLORS_FILE=$HOME/.config/waybar/newt-colors.conf NMT_NEWT_COLORS_FILE=$HOME/.config/waybar/newt-colors.conf nmtui-connect",
         "on-click-right": "rfkill toggle wlan"
     },
     "power-profiles-daemon": {

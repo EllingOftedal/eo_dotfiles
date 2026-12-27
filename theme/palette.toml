@@ -70,6 +70,11 @@ contrast = [
     # (visited on surface, an inactive label), status segments and count badges.
     { foreground = "frontier", background = "selection", minimum = 4.5 },
     { foreground = "visited",  background = "surface",   minimum = 3.0 },
+    # newt dialogs (nmtui): the focused button, a dialog title and an invalid value, all
+    # on the surface of the dialog window.
+    { foreground = "frontier",       background = "surface", minimum = 4.5 },
+    { foreground = "accent_primary", background = "surface", minimum = 4.5 },
+    { foreground = "error",          background = "surface", minimum = 4.5 },
     { foreground = "fg_dim",   background = "surface",   minimum = 4.5 },
     { foreground = "fg_dim",   background = "bg_alt",    minimum = 4.5 },
     { foreground = "bg",       background = "info",      minimum = 4.5, adjust = "background" },
