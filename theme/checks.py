@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from theme.colour import HexColour
+from theme.lore import LORE_CONTEXT_PREFIX, Lore
 from theme.outputs import SLOT_TABLES, EmblemOutput, slot_table, slots_drawn
 from theme.palette import REQUIRED_SECTIONS
 from theme.render import (
@@ -19,10 +20,12 @@ from theme.render import (
     REPOSITORY_ROOT,
     Target,
     TargetFile,
+    ThemeTemplate,
 )
 
-# The only place outside theme/LORE.md and the logo art where these words are written.
-# Matched case-insensitively as whole words; a space also matches "-" and "_".
+# Words of the canon (theme/LORE.md) that no shared output may carry. The strings of
+# theme/lore.toml are added to them (lore_terms). Matched case-insensitively as whole
+# words; a space also matches "-" and "_".
 LORE_TERMS: tuple[str, ...] = (
     "SURVEYANCE",
     "LINEWORK",
@@ -42,6 +45,14 @@ ARCH_ONLY_TARGETS: tuple[str, ...] = (
     ISSUE_TARGET,
 )
 ARCH_SYSTEM_DIRECTORY = "system-arch"
+
+# tuigreet's text width: the prompt box (`--width`, default 80) less a border and a
+# column of container padding on each side.
+GREETER_COLUMNS = 80 - 2 * (1 + 1)
+# Characters no display string may hold, because some program that shows one reads them as
+# syntax: comments, variables, macros and escapes (Limine, hyprlock), Pango markup
+# (hyprlock, mako) and getty escapes.
+SYNTAX_CHARACTERS = "#$@\\{}<>&`"
 
 # Roles an emblem may not use: what is active now, and every status.
 FORBIDDEN_EMBLEM_ROLES: tuple[str, ...] = ("frontier", *REQUIRED_SECTIONS["status"][1])
@@ -89,10 +100,20 @@ def load_package_list(*, environment: str) -> list[str]:
     return package_list.read_text(encoding="utf-8").split()
 
 
-def lore_pattern() -> re.Pattern[str]:
-    """Return the pattern that finds any lore term as a whole word, ignoring case."""
+def lore_terms(*, lore: Lore) -> tuple[str, ...]:
+    """Return `LORE_TERMS` and every display string, without its closing punctuation."""
+    strings = (text.rstrip(" .!?") for text in lore.strings.values())
+    return tuple(dict.fromkeys((*LORE_TERMS, *(text for text in strings if text))))
+
+
+def lore_pattern(*, terms: tuple[str, ...]) -> re.Pattern[str]:
+    """Return the pattern that finds any of the terms as a whole word, ignoring case.
+
+    Longest first, so a string that contains a shorter term is reported in full.
+    """
     alternatives = "|".join(
-        r"[\s_-]+".join(re.escape(word) for word in term.split()) for term in LORE_TERMS
+        r"[\s_-]+".join(re.escape(word) for word in term.split())
+        for term in sorted(terms, key=len, reverse=True)
     )
     return re.compile(rf"(?<![A-Za-z0-9])(?:{alternatives})(?![A-Za-z0-9])", re.IGNORECASE)
 
@@ -356,9 +377,48 @@ def slot_table_problems() -> list[str]:
     ]
 
 
-def lore_problems(*, targets: list[Target], rendered: dict[str, dict[Path, str]]) -> list[str]:
+def lore_text_problems(*, lore: Lore) -> list[str]:
+    """Check the characters of every display string.
+
+    What: one line without control characters or surrounding spaces and without
+    `SYNTAX_CHARACTERS`; `boot.*` and `greeter.*` in printable ASCII; a greeter line no
+    wider than tuigreet's text area.
+    How: one set of forbidden characters for all sections, whatever program shows them.
+    Why: the strings are pasted into formats with different syntax, and Limine's menu and
+    the console have small fonts.
+    """
+    problems: list[str] = []
+    for name, text in lore.strings.items():
+        found: list[str] = []
+        if not text.isprintable():
+            found.append("has a line break or another unprintable character")
+        if text != text.strip():
+            found.append("starts or ends with a space")
+        found += [f"contains {character}" for character in SYNTAX_CHARACTERS if character in text]
+        section = name.split(".")[0]
+        if section in ("boot", "greeter"):
+            found += glyph_problems(text=text, allowed=PRINTABLE_ASCII)
+        if section == "greeter" and len(text) > GREETER_COLUMNS:
+            found.append(f"is {len(text)} columns wide (at most {GREETER_COLUMNS})")
+        problems += [f"{name} {problem}" for problem in found]
+    return problems
+
+
+def uses_lore_strings(*, target: Target) -> bool:
+    """Tell whether any template of the target names a `lore_*` string."""
+    return any(
+        identifier.startswith(LORE_CONTEXT_PREFIX)
+        for file in target.files
+        if file.template is not None
+        for identifier in ThemeTemplate(file.template.read_text(encoding="utf-8")).get_identifiers()
+    )
+
+
+def lore_problems(
+    *, targets: list[Target], rendered: dict[str, dict[Path, str]], terms: tuple[str, ...]
+) -> list[str]:
     """Report a lore term in the path or the text of any shared (Arch and WSL) output."""
-    pattern = lore_pattern()
+    pattern = lore_pattern(terms=terms)
     problems: list[str] = []
     for target in targets:
         if target.environment != "shared":
@@ -376,19 +436,30 @@ def lore_problems(*, targets: list[Target], rendered: dict[str, dict[Path, str]]
 def placement_problems(
     *, targets: list[Target], arch_packages: list[str], shared_packages: list[str]
 ) -> list[str]:
-    """Report an emblem, status icon, fastfetch or issue output that could reach WSL.
+    """Report an output with the emblem or a display string that could reach WSL.
 
-    What: each of those targets must exist, declare the `arch` environment and write
-    only into a Stow package listed for Arch alone or under `system-arch/`.
+    What: the emblem, status icon, fastfetch and issue targets must exist. They, every
+    other generator target and every target whose template names a `lore_*` string must
+    declare the `arch` environment and write only into a Stow package listed for Arch
+    alone or under `system-arch/`.
     How: the first component of every output path is compared with the package lists.
+    Generators have no template to read, so all of them count.
     Why: these files carry the lore, which the shared configuration must not.
     """
     by_name = {target.name: target for target in targets}
-    problems: list[str] = []
-    for name in ARCH_ONLY_TARGETS:
-        if name not in by_name:
-            problems.append(f"theme/targets.toml: target {name} is missing")
-            continue
+    problems = [
+        f"theme/targets.toml: target {name} is missing"
+        for name in ARCH_ONLY_TARGETS
+        if name not in by_name
+    ]
+    covered = [name for name in ARCH_ONLY_TARGETS if name in by_name]
+    covered += [
+        target.name
+        for target in targets
+        if target.name not in ARCH_ONLY_TARGETS
+        and (target.generator is not None or uses_lore_strings(target=target))
+    ]
+    for name in covered:
         target = by_name[name]
         if target.environment != "arch":
             problems.append(f"theme/targets.toml: target {name} is {target.environment}, not arch")
@@ -444,13 +515,14 @@ def check_outputs(
     roles: dict[str, HexColour],
     arch_packages: list[str],
     shared_packages: list[str],
+    lore: Lore,
 ) -> list[str]:
     """Check the render of the whole registry and return one message per problem.
 
     What: logo and issue text (size, glyphs, placeholders, escaping), emblem SVGs
     (XML, square, colours; the status icons' point and identity parts), the slot
-    tables, lore in shared outputs, and the placement of the Arch-only targets. Each
-    message starts with the file it is about.
+    tables, the display strings themselves, lore in shared outputs, and the placement
+    of the Arch-only targets. Each message starts with the file it is about.
     How: `rendered` maps a target name to its rendered files and must cover every
     target, whatever subset is about to be written.
     Why: these properties belong to the outputs, not the palette, and a render of one
@@ -467,7 +539,8 @@ def check_outputs(
                 target=target, rendered=files, roles=roles, forbidden_colours=forbidden_colours
             )
     problems += [f"theme/outputs.py: {problem}" for problem in slot_table_problems()]
-    problems += lore_problems(targets=targets, rendered=rendered)
+    problems += [f"theme/lore.toml: {problem}" for problem in lore_text_problems(lore=lore)]
+    problems += lore_problems(targets=targets, rendered=rendered, terms=lore_terms(lore=lore))
     problems += placement_problems(
         targets=targets, arch_packages=arch_packages, shared_packages=shared_packages
     )

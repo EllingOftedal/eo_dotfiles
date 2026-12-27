@@ -1,0 +1,29 @@
+# Display strings for the rice. Canon and rules: theme/LORE.md.
+# Arch-only targets. Every string names a real event.
+
+[boot]
+branding = "THE SURVEYANCE"
+# Not placed: the boot entry's name is what limine-snapper-sync finds the system by.
+entry = "Linework Refinement"
+entry_comment = "Keep to the surveyed path."
+
+[greeter]
+title = "THE SURVEYANCE"
+subtitle = "Datum unknown"
+
+[lock]
+status = "Station unattended."
+fail = "Closure error."
+
+[notice.render_ok]
+sender = "Internal Circulars"
+summary = "Line delivered"
+body = "The boundary holds."
+
+[notice.render_unchanged]
+sender = "Internal Circulars"
+summary = "No discrepancies"
+
+[notice.render_fail]
+sender = "Internal Circulars"
+summary = "Closure error"

@@ -1,6 +1,7 @@
 """Tests for the output checks: one failing input per rule, and the shipped render passing."""
 
 import contextlib
+import dataclasses
 import io
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ from theme.checks import (
     issue_problems,
     logo_problems,
     lore_problems,
+    lore_terms,
     placeholder_problems,
     placement_problems,
     size_problems,
@@ -27,6 +29,7 @@ from theme.checks import (
     svg_problems,
 )
 from theme.emblem import PartColours, emblem_svg
+from theme.lore import load_lore
 from theme.outputs import SLOT_TABLES
 from theme.palette import load_palette
 from theme.render import Environment, Target, TargetFile, load_targets
@@ -70,9 +73,12 @@ class ShippedOutputTests(unittest.TestCase):
     def test_no_output_check_fails(self) -> None:
         """The full registry render has no problem."""
         palette = load_palette()
-        targets, rendered = render_registry(palette=palette)
+        targets, rendered = render_registry(palette=palette, lore=load_lore())
         self.assertEqual(
-            find_output_problems(palette=palette, targets=targets, rendered=rendered), []
+            find_output_problems(
+                palette=palette, lore=load_lore(), targets=targets, rendered=rendered
+            ),
+            [],
         )
 
     def test_validate_reports_output_problems_and_fails(self) -> None:
@@ -294,29 +300,42 @@ class SvgTests(unittest.TestCase):
 
 
 class LoreTests(unittest.TestCase):
-    """No lore term in what Arch and WSL share. Inputs are built from the constant."""
+    """No lore term in what Arch and WSL share. Inputs are built from the terms in force."""
+
+    def setUp(self) -> None:
+        """The constant's terms and the shipped display strings."""
+        self.terms = lore_terms(lore=load_lore())
 
     def problems(self, *, environment: Environment, output: str, text: str) -> list[str]:
         """Check one fake target with a single output."""
         target = make_target(name="fake", environment=environment, outputs=[output])
-        return lore_problems(targets=[target], rendered={"fake": {Path(output): text}})
+        return lore_problems(
+            targets=[target], rendered={"fake": {Path(output): text}}, terms=self.terms
+        )
+
+    def test_every_display_string_is_a_term(self) -> None:
+        """Each string of the file, without its closing full stop, and every constant term."""
+        for text in load_lore().strings.values():
+            self.assertIn(text.removesuffix("."), self.terms)
+        self.assertLessEqual(set(LORE_TERMS), set(self.terms))
 
     def test_every_term_is_found_in_shared_text_whatever_the_case(self) -> None:
         """Lower, upper and title case; alone on a line or inside punctuation."""
         self.assertGreaterEqual(len(LORE_TERMS), 6)
-        for term in LORE_TERMS:
+        for term in self.terms:
             for written in (term.lower(), term.upper(), term.title()):
                 with self.subTest(written=written):
                     problems = self.problems(
                         environment="shared", output="zsh/file", text=f"# a ({written}).\n"
                     )
                     self.assertEqual(
-                        problems, [f"zsh/file: lore in the text of a shared output ({term})"]
+                        problems,
+                        [f"zsh/file: lore in the text of a shared output ({term.upper()})"],
                     )
 
     def test_terms_are_found_in_shared_paths(self) -> None:
         """A path is scanned too; a space in a term also matches a hyphen or an underscore."""
-        for term in LORE_TERMS:
+        for term in self.terms:
             for joiner in ("-", "_"):
                 name = term.lower().replace(" ", joiner)
                 with self.subTest(name=name):
@@ -328,7 +347,7 @@ class LoreTests(unittest.TestCase):
 
     def test_only_whole_words_match(self) -> None:
         """A term inside a longer word is not a finding."""
-        for term in LORE_TERMS:
+        for term in self.terms:
             compact = term.lower().replace(" ", "")
             with self.subTest(term=term):
                 text = f"x{compact}\n{compact}x\n{compact}9\n"
@@ -338,7 +357,7 @@ class LoreTests(unittest.TestCase):
 
     def test_arch_only_outputs_may_carry_the_terms(self) -> None:
         """The logo lives in an Arch-only package, where the words are allowed."""
-        text = "\n".join(LORE_TERMS) + "\n"
+        text = "\n".join(self.terms) + "\n"
         self.assertEqual(self.problems(environment="arch", output="niri/file", text=text), [])
         self.assertEqual(
             self.problems(environment="windows", output="system-windows/f", text=text), []
@@ -403,6 +422,33 @@ class PlacementTests(unittest.TestCase):
                 fastfetch = make_target(name="fastfetch", environment=environment, outputs=[output])
                 self.assertEqual(self.problems(targets=[emblem, bar, fastfetch, issue]), [expected])
 
+    def test_a_template_naming_a_display_string_is_covered(self) -> None:
+        """Any target may use the strings; the template decides, not a list of names."""
+        with tempfile.TemporaryDirectory() as directory:
+            template = Path(directory) / "lock.conf"
+            for text, expected in (
+                ("text = @@{lore_lock_status}\n", ["zsh/a: not in an Arch-only package"]),
+                ("text = plain\n", []),
+            ):
+                template.write_text(text, encoding="utf-8")
+                target = make_target(name="lock", environment="arch", outputs=["zsh/a"])
+                file = dataclasses.replace(target.files[0], template=template)
+                target = dataclasses.replace(target, files=(file,))
+                with self.subTest(text=text):
+                    self.assertEqual(
+                        self.problems(targets=[*self.arch_only_targets(), target]), expected
+                    )
+
+    def test_an_unlisted_generator_is_covered(self) -> None:
+        """A generator has no template to read, so every one must be Arch-only."""
+        target = dataclasses.replace(
+            make_target(name="new", environment="arch", outputs=["zsh/a"]), generator="emblem"
+        )
+        self.assertEqual(
+            self.problems(targets=[*self.arch_only_targets(), target]),
+            ["zsh/a: not in an Arch-only package"],
+        )
+
 
 class RenderEditMixin:
     """Check the shipped render with some files replaced."""
@@ -410,7 +456,7 @@ class RenderEditMixin:
     def check(self, *, edit: dict[str, str]) -> list[str]:
         """Check the shipped render with some files replaced; keys are output paths."""
         palette = load_palette()
-        targets, rendered = render_registry(palette=palette)
+        targets, rendered = render_registry(palette=palette, lore=load_lore())
         for files in rendered.values():
             for output in files:
                 if str(output) in edit:
@@ -423,6 +469,7 @@ class RenderEditMixin:
             roles=palette.roles,
             arch_packages=["fastfetch", "waybar"],
             shared_packages=[],
+            lore=load_lore(),
         )
 
 
@@ -460,7 +507,7 @@ class CheckOutputsTests(RenderEditMixin, unittest.TestCase):
     def test_two_tone_files_must_draw_the_base_in_fg(self) -> None:
         """A two-tone file rendered with the default colouring fails its own slot table."""
         palette = load_palette()
-        _, rendered = render_registry(palette=palette)
+        _, rendered = render_registry(palette=palette, lore=load_lore())
         default = rendered["emblem"][Path("system-arch/emblem/emblem-split-solid.svg")]
         problems = self.check(edit={"system-arch/emblem/emblem-split-solid-two-tone.svg": default})
         self.assertEqual(
@@ -481,7 +528,7 @@ class BarIconTests(RenderEditMixin, unittest.TestCase):
         """The shipped render and palette."""
         self.palette = load_palette()
         self.roles = self.palette.roles
-        _, self.rendered = render_registry(palette=self.palette)
+        _, self.rendered = render_registry(palette=self.palette, lore=load_lore())
 
     def icon(self, level: str) -> str:
         """The rendered icon of one level."""

@@ -14,6 +14,7 @@ from theme.derive import (
     derive_diagnostic_tints,
     derive_diff_tints,
 )
+from theme.lore import Lore, add_lore_strings, load_lore
 from theme.outputs import SLOT_TABLE_ROLES, add_slot_colours
 from theme.palette import Palette, load_palette
 from theme.reload import (
@@ -92,7 +93,9 @@ def report_validation(*, palette: Palette, show_all: bool) -> bool:
     return not failures
 
 
-def render_registry(*, palette: Palette) -> tuple[list[Target], dict[str, dict[Path, str]]]:
+def render_registry(
+    *, palette: Palette, lore: Lore
+) -> tuple[list[Target], dict[str, dict[Path, str]]]:
     """Render every target of the registry in memory.
 
     What: returns the targets and, per target name, the rendered text of each file.
@@ -105,6 +108,7 @@ def render_registry(*, palette: Palette) -> tuple[list[Target], dict[str, dict[P
         font_family=palette.typography.family,
         font_size=palette.typography.size,
     )
+    context = add_lore_strings(context=context, lore=lore)
     targets = load_targets()
     return targets, {
         target.name: render_target(target=target, context=context) for target in targets
@@ -112,7 +116,11 @@ def render_registry(*, palette: Palette) -> tuple[list[Target], dict[str, dict[P
 
 
 def find_output_problems(
-    *, palette: Palette, targets: list[Target], rendered: dict[str, dict[Path, str]]
+    *,
+    palette: Palette,
+    lore: Lore,
+    targets: list[Target],
+    rendered: dict[str, dict[Path, str]],
 ) -> list[str]:
     """Run the output checks against the Stow package lists of this repository."""
     return check_outputs(
@@ -121,6 +129,7 @@ def find_output_problems(
         roles=palette.roles,
         arch_packages=load_package_list(environment="arch"),
         shared_packages=load_package_list(environment="shared"),
+        lore=lore,
     )
 
 
@@ -135,9 +144,10 @@ def report_output_checks(*, problems: list[str], rendered: dict[str, dict[Path, 
 def run_validate(*, show_all: bool) -> int:
     """Validate the palette and the rendered outputs, list unused roles, return the exit code."""
     palette = load_palette()
+    lore = load_lore()
     may_render = report_validation(palette=palette, show_all=show_all)
-    targets, rendered = render_registry(palette=palette)
-    problems = find_output_problems(palette=palette, targets=targets, rendered=rendered)
+    targets, rendered = render_registry(palette=palette, lore=lore)
+    problems = find_output_problems(palette=palette, lore=lore, targets=targets, rendered=rendered)
     report_output_checks(problems=problems, rendered=rendered)
     unused_roles = find_unused_roles(
         targets=targets,
@@ -249,6 +259,7 @@ def run_render(
     command must be able to show or verify a change without making it.
     """
     palette = load_palette()
+    lore = load_lore()
     if not report_validation(palette=palette, show_all=False) and not allow_failures:
         print("not rendering: fix the failed rules or pass --allow-failures")
         if notify:
@@ -265,8 +276,10 @@ def run_render(
         return 1
     # Render everything before writing anything: a template error must not leave a
     # partial render in packages that are live.
-    all_targets, rendered = render_registry(palette=palette)
-    problems = find_output_problems(palette=palette, targets=all_targets, rendered=rendered)
+    all_targets, rendered = render_registry(palette=palette, lore=lore)
+    problems = find_output_problems(
+        palette=palette, lore=lore, targets=all_targets, rendered=rendered
+    )
     report_output_checks(problems=problems, rendered=rendered)
     if problems and not allow_failures:
         print("not rendering: fix the failed output checks or pass --allow-failures")

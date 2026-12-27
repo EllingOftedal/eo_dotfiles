@@ -89,10 +89,12 @@ theme/
   REVIEW.md            reviewer-owned
   SPEC.md              design rules, role semantics, thresholds
   palette.toml         single source of truth
+  lore.toml            display strings (canon: LORE.md)
   targets.toml         target registry
   __main__.py          CLI (python -m theme)
   palette.py           load + structural validation
   colour.py            colour maths
+  lore.py              load + structural validation of the display strings
   derive.py            ANSI 16, diff and diagnostic tints
   validate.py          contrast + separation rules
   render.py            template rendering
@@ -149,6 +151,7 @@ Proposed `CLAUDE.md` content (short): pointer to `theme/SPEC.md`; rendered files
 | `derive.py` | ANSI 0–15, diff and diagnostic tints, from roles (the catppuccin grey ramp was removed in M8 step 5) | no |
 | `validate.py` | apply contrast and separation rules; produce findings with a suggested nudge | no |
 | `render.py` | build the substitution context; render one target | no |
+| `lore.py` | read `lore.toml` (display strings) into typed fields; reject missing and unknown keys | no |
 | `reload.py` | plan and run reload commands, classify the outcome, send the notification | only Neovim (`@nvim`: instances must be found first); everything else is registry data |
 | `__main__.py` | argument parsing, orchestration, exit codes | no |
 | `targets.toml` + `templates/` | everything app-specific | yes |
@@ -657,10 +660,11 @@ The implementer does not commit (user decision A/F; D10). After each milestone t
 | D15 | Waybar workspaces: three states | adds `.active` (the visible workspace on that monitor's bar) = `visited` underline; config change limited to one module name | user decisions B and C; consistent with niri's inactive focus ring |
 | D16 | Ghostty in "reload the affected apps" | closed in round 2: reload is `pkill -USR2 -x ghostty`, as the brief intends | the Architect's test showed the signal is handled; confirmed in M7: the signal shows Ghostty's "reloaded configuration" popup |
 | D17 | delta themed | theme rendered as a named feature; `core.pager` not set in the tracked config | R1-8: delta is not installed on Arch and unknown on WSL |
-| D18 | targets as listed | adds tmux (shared); swaylock deferred | Architect decision; `.tmux.conf` hard-codes `brightgreen` for the active pane, which rule 1 assigns to `frontier` |
+| D18 | targets as listed | adds tmux (shared); swaylock deferred (superseded 2026-12-27: hyprlock replaces it, see D22) | Architect decision; `.tmux.conf` hard-codes `brightgreen` for the active pane, which rule 1 assigns to `frontier` |
 | D19 | Starship listed as a colour target | the prompt layout changes too: flat, two lines, `$cmd_duration` shown, heart dropped | Architect decision, R2-5 |
 | D20 | CLI: render all, render one, validate only, dry run | adds `render --check` to the CLI and the full check | Architect decision, R2-6 |
 | D21 | WSL as a verified shared subset | no verification before the work; long-standing options only, versions recorded on failure | Architect decision, R2-7 |
+| D22 | swaylock as the lock screen | hyprlock as a new Arch-only target and Stow package; the niri callers switch to it last | Architect decision, 2026-12-27 (section 9, Display strings); supersedes the lock part of D18 |
 
 ## 9. Response to review
 
@@ -1417,3 +1421,26 @@ Why: on screen the navigator's brightness order was inverted (`route` connectors
 - mako: `[mode=do-not-disturb] invisible=1`. niri: `Mod+Shift+N` toggles it and signals Waybar; `niri validate` passes.
 
 [U], for the screen: that an empty `format` hides cpu, memory, temperature and the idle inhibitor (the man pages do not say); the 75 % square inside Waybar; whether any icon touches its neighbour; `privacy` icons taking `warn` through CSS `color`; the tray drawer's direction; the temperature module's default thermal zone (`/sys` is unreadable from the sandbox).
+
+### Display strings, stage 1 (Architect task, 2026-12-27)
+
+One source for the displayed strings, the full canon, and the strings at boot, greeter, lock and render notification. Canon, placements and stage 2: `theme/LORE.md`. Branch `feature/lore-thresholds`.
+
+Decisions (Architect):
+
+| Topic | Decision |
+|---|---|
+| Limine | branding line only. The OS entry `/+Arch Linux` is the anchor limine-snapper-sync uses (`TARGET_OS_NAME`), and the tool writes its own comments, so entry names and comments stay as they are |
+| Greeter | the issue route: `--issue --greet-align left`, the `-agetty` file as `/etc/issue`. Two ASCII lines, no department before login. `--greeting` is not used (tuigreet refuses it together with `--issue`) |
+| Lock | hyprlock replaces swaylock (D22). The callers in the niri config change last, after the package is stowed |
+| Emblem PNG | a standard-library writer in the emblem generator, engraved and solid, anti-aliased, deterministic bytes; the renderer learns binary outputs |
+| Notification | apps that are not running are not reported; failed reloads and files to install by hand are. A broken `lore.toml` falls back to the technical notification |
+
+Probes (Architect, 2026-12-27): tuigreet 0.11.2 shows one `\` for `\\`, like agetty, so one `/etc/issue` serves both; centred text leans, because each row is centred on its own, and `--greet-align left` keeps the art straight. hyprlock is 0.9.8 [V]; its `--help` lists no option to daemonize or to signal that the session is locked.
+
+#### Phase 1 notes (implementer)
+
+- `theme/lore.toml`, `theme/lore.py` (`load_lore`, `add_lore_strings`), context names `lore_<section>_<key>`. Structural errors raise `LoreError` (as `PaletteError` does); character rules are output checks and print as `FAIL` lines.
+- Checks: every string is a lore term next to `LORE_TERMS`, without its closing full stop, so the string is found with and without it. Forbidden characters are one set for all sections. Placement covers any target whose template names a `lore_*` string, and every generator target, since a generator has no template to read.
+- tuigreet's text width is taken as 76 columns (box 80, less a border and one column of padding on each side) [U]: the padding default is in `--help`, the border is assumed.
+- No rendered output changes in this phase.
