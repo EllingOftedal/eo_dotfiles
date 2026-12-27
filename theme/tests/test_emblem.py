@@ -19,6 +19,7 @@ from theme.emblem import (
     emblem_svg,
     form_for_size,
     offset_outline,
+    outlines,
 )
 
 COLOURS = PartColours(capstone="#111111", base="#222222", point="#333333")
@@ -35,7 +36,7 @@ FITTED: dict[int, tuple[Form, float, float, float, float, float, float, float]] 
 
 
 def fitted_layout(*, size_px: int) -> Layout:
-    """Return the layout of the split emblem at one standard size, in its standard form."""
+    """Return the layout of the emblem at one standard size, in its standard form."""
     return compute_layout(geometry=Geometry(), form=form_for_size(size_px=size_px), size_px=size_px)
 
 
@@ -127,39 +128,30 @@ class PixelFittingTests(unittest.TestCase):
         for size_px in (None, *FITTED):
             form = "solid" if size_px is None else form_for_size(size_px=size_px)
             layout = compute_layout(geometry=Geometry(), form=form, size_px=size_px)
-            for variant in ("whole", "split"):
-                svg = emblem_svg(variant=variant, form=form, colours=COLOURS, size_px=size_px)
-                paths = [path.get("d") for path in ElementTree.fromstring(svg).iter(f"{SVG}path")]
-                outer: list[tuple[float, float]] = []
-                if variant == "whole":
-                    (triangle,) = paths
-                    outer = path_vertices(path=triangle)
-                else:
-                    capstone, base = (path_vertices(path=path) for path in paths)
-                    self.assertEqual(len(base), 8)
-                    outer = [*capstone, base[0], base[5], base[6], base[7]]
-                for x, y in outer:
-                    with self.subTest(size=size_px, variant=variant, vertex=(x, y)):
-                        self.assertAlmostEqual(
-                            abs(x - layout.axis), (y - layout.apex) / SQRT3, delta=2e-4
-                        )
+            svg = emblem_svg(form=form, colours=COLOURS, size_px=size_px)
+            paths = [path.get("d") for path in ElementTree.fromstring(svg).iter(f"{SVG}path")]
+            capstone, base = (path_vertices(path=path) for path in paths)
+            self.assertEqual(len(base), 8)
+            for x, y in [*capstone, base[0], base[5], base[6], base[7]]:
+                with self.subTest(size=size_px, vertex=(x, y)):
+                    self.assertAlmostEqual(
+                        abs(x - layout.axis), (y - layout.apex) / SQRT3, delta=2e-4
+                    )
 
 
 class SvgTests(unittest.TestCase):
     """The document carries the colours it was given and nothing else."""
 
     def test_each_part_takes_its_own_colour(self) -> None:
-        """Split: capstone, base and point; whole: the base colour alone."""
-        split = ElementTree.fromstring(emblem_svg(variant="split", form="solid", colours=COLOURS))
+        """Capstone, base and point, in that order."""
+        root = ElementTree.fromstring(emblem_svg(form="solid", colours=COLOURS))
         self.assertEqual(
-            [element.get("fill") for element in split], ["#111111", "#222222", "#333333"]
+            [element.get("fill") for element in root], ["#111111", "#222222", "#333333"]
         )
-        whole = ElementTree.fromstring(emblem_svg(variant="whole", form="solid", colours=COLOURS))
-        self.assertEqual([element.get("fill") for element in whole], ["#222222"])
 
     def test_engraved_outlines_are_strokes_and_the_point_stays_filled(self) -> None:
         """Outlines have no fill; the point is the only filled shape."""
-        root = ElementTree.fromstring(emblem_svg(variant="split", form="engraved", colours=COLOURS))
+        root = ElementTree.fromstring(emblem_svg(form="engraved", colours=COLOURS))
         capstone, base, point = list(root)
         for outline, colour in ((capstone, "#111111"), (base, "#222222")):
             self.assertEqual(outline.get("fill"), "none")
@@ -169,22 +161,23 @@ class SvgTests(unittest.TestCase):
 
     def test_background_is_transparent_unless_asked_for(self) -> None:
         """No backdrop rect by default; one covering the viewBox when a colour is given."""
-        plain = ElementTree.fromstring(emblem_svg(variant="whole", form="solid", colours=COLOURS))
-        self.assertEqual([element.tag for element in plain], [f"{SVG}path"])
+        plain = ElementTree.fromstring(emblem_svg(form="solid", colours=COLOURS))
+        self.assertEqual(
+            [element.tag for element in plain], [f"{SVG}path", f"{SVG}path", f"{SVG}rect"]
+        )
+        self.assertLess(float(plain[2].get("width")), 1)
         backed = ElementTree.fromstring(
-            emblem_svg(variant="whole", form="solid", colours=COLOURS, background="#000000")
+            emblem_svg(form="solid", colours=COLOURS, background="#000000")
         )
         self.assertEqual(backed[0].tag, f"{SVG}rect")
         self.assertEqual(backed[0].get("fill"), "#000000")
 
     def test_sized_documents_declare_their_pixel_size(self) -> None:
         """A fitted SVG has width, height and a viewBox in pixels; a master has neither size."""
-        sized = ElementTree.fromstring(
-            emblem_svg(variant="split", form="solid", colours=COLOURS, size_px=16)
-        )
+        sized = ElementTree.fromstring(emblem_svg(form="solid", colours=COLOURS, size_px=16))
         self.assertEqual((sized.get("width"), sized.get("height")), ("16", "16"))
         self.assertEqual(sized.get("viewBox"), "0 0 16.0000 16.0000")
-        master = ElementTree.fromstring(emblem_svg(variant="split", form="solid", colours=COLOURS))
+        master = ElementTree.fromstring(emblem_svg(form="solid", colours=COLOURS))
         self.assertIsNone(master.get("width"))
         self.assertEqual(master.get("viewBox"), "0 0 1.1600 1.1600")
 
@@ -207,39 +200,40 @@ class PngTests(unittest.TestCase):
         ]
 
     def area(self, *, form: Form) -> float:
-        """Return the summed coverage of the whole emblem at 128 px, in pixels."""
-        data = emblem_png(variant="whole", form=form, colours=COLOURS, size_px=128)
+        """Return the summed coverage of the emblem at 128 px, in pixels."""
+        data = emblem_png(form=form, colours=COLOURS, size_px=128)
         return sum(map(sum, self.alphas(data=data, size_px=128))) / 255
 
     def test_covered_area_matches_the_geometry(self) -> None:
-        """Solid: the triangle's area. Engraved: the area of its mitred stroke."""
-        layout = compute_layout(geometry=Geometry(), form="solid", size_px=128)
-        expected = (layout.bottom - layout.apex) ** 2 / SQRT3
-        self.assertAlmostEqual(self.area(form="solid"), expected, delta=0.002 * expected)
-
-        layout = compute_layout(geometry=Geometry(), form="engraved", size_px=128)
-        # Moving the sides by half a stroke changes the triangle's height by 3/2 strokes.
-        height, change = layout.bottom - layout.apex, 1.5 * layout.stroke
-        expected = ((height + change) ** 2 - (height - change) ** 2) / SQRT3
-        self.assertAlmostEqual(self.area(form="engraved"), expected, delta=0.005 * expected)
+        """Solid: the area of the outlines. Engraved: their length times the stroke."""
+        for form in ("solid", "engraved"):
+            layout = compute_layout(geometry=Geometry(), form=form, size_px=128)
+            expected = layout.point_size**2
+            for points in outlines(layout=layout).values():
+                edges = list(zip(points, (*points[1:], points[0]), strict=True))
+                if form == "solid":
+                    expected += sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in edges) / 2
+                else:
+                    # Mitred corners add outside what they lose inside.
+                    expected += layout.stroke * sum(math.dist(*edge) for edge in edges)
+            with self.subTest(form=form):
+                self.assertAlmostEqual(self.area(form=form), expected, delta=0.005 * expected)
 
     def test_the_picture_is_symmetric_and_anti_aliased(self) -> None:
         """Rows mirror themselves within one sample per sample row; edges are partial."""
-        for variant in ("whole", "split"):
-            with self.subTest(variant=variant):
-                data = emblem_png(variant=variant, form="engraved", colours=COLOURS, size_px=64)
-                rows = self.alphas(data=data, size_px=64)
-                for row in rows:
-                    for left, right in zip(row, reversed(row), strict=True):
-                        self.assertLessEqual(abs(left - right), 32)
-                self.assertTrue(any(0 < alpha < 255 for row in rows for alpha in row))
+        data = emblem_png(form="engraved", colours=COLOURS, size_px=64)
+        rows = self.alphas(data=data, size_px=64)
+        for row in rows:
+            for left, right in zip(row, reversed(row), strict=True):
+                self.assertLessEqual(abs(left - right), 32)
+        self.assertTrue(any(0 < alpha < 255 for row in rows for alpha in row))
 
     def test_the_bytes_do_not_depend_on_a_compressor(self) -> None:
         """The same bytes twice, and the image data sits in the file as it is."""
         emblem_png.cache_clear()
-        first = emblem_png(variant="split", form="solid", colours=COLOURS, size_px=16)
+        first = emblem_png(form="solid", colours=COLOURS, size_px=16)
         emblem_png.cache_clear()
-        second = emblem_png(variant="split", form="solid", colours=COLOURS, size_px=16)
+        second = emblem_png(form="solid", colours=COLOURS, size_px=16)
         self.assertEqual(first, second)
         stream = self.image_stream(data=first)
         self.assertEqual(stream[7:-4], zlib.decompress(stream))

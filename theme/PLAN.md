@@ -1455,3 +1455,13 @@ Probes (Architect, 2026-12-27): tuigreet 0.11.2 shows one `\` for `\\`, like age
 - **`lock.sh`.** hyprlock 0.9.8 cannot daemonize or report the lock, so the script starts it detached and polls `LockedHint` (niri 26.04's binary holds `SetLockedHint` [V]). 40 polls of 100 ms, not 50: logind waits 5 s for a sleep delay by default, and the fallback needs part of that. Session: `XDG_SESSION_ID`, else the `Display` session of `loginctl show-user`. Tested with fake programs (`test_lock.py`): already running, locked, timeout, early exit, no session ID.
 
 [U], for the screen: every hyprlock option in the template (the sandbox cannot start it; names checked against the shipped example, the binary's strings and memory of the wiki); how the panel and sizes look; the real lock and suspend.
+
+#### One emblem (Architect, 2026-12-27)
+
+After seeing phase 2 on screen, the Architect retired the complete triangle: the split emblem is the logo in every placement, for coherence and because it is the stronger design. This replaces the whole/split rule above.
+
+- Removed: the two whole SVGs, `emblem-whole.png`, the whole issue files and their template, and the geometry with its `variant` parameter. Nothing in the split emblem depended on it. The other SVGs did not change by a byte.
+- `issue-split` is gone; `issue` now renders `issue-compact-split{,-agetty}.txt` with the greeter's lines. Both drawings are 10 columns wide, so the indent stays 33.
+- Lock screen: `emblem-split.png`, engraved. The stroke stays proportional (0.034 W): 15 px in the 512 px image, about 6 px at the displayed 220. The fixed 1 px belongs to the 48 px SVG only, so no scaling was needed.
+- Input field: the rendered colours are `surface` and `line`, as intended; no change.
+- hyprlock 0.9.8 loaded the configuration, rejected a wrong password with the fail text and unlocked with the right one (Architect's log) [V]. The wrapper's result (`status`, `LockedHint`) is still to be reported, and the niri callers wait for it.

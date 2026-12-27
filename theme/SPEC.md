@@ -223,12 +223,13 @@ Rendering happens on Arch only. Outputs are committed and reach WSL through git.
 
 ## Emblem and logo
 
+- There is one emblem, the split one (capstone, gap, dish, point), in every placement. `split` stays in the file names.
 - The emblem's geometry is `theme/emblem.py`; it takes resolved colours and knows no roles. Which role colours which part is one slot -> role table per colouring in `theme/outputs.py`:
 
   | Slot | Default | Two-tone |
   |---|---|---|
   | capstone | `accent_primary` | `accent_primary` |
-  | base (the whole triangle in the `whole` variant) | `accent_primary` | `fg` |
+  | base | `accent_primary` | `fg` |
   | point | `accent_primary` | `accent_primary` |
 
 - The fastfetch logo's `$1`-`$3` are the same slots, through the context names `slot_capstone`, `slot_base` and `slot_point` (default table). `$4` is `fg` and `$5` is `fg_dim`; keys are `fg_dim` and the title is `accent_primary`. Colours are written as `38;2;R;G;B`, which every fastfetch version reads.
@@ -244,7 +245,7 @@ Rendering happens on Arch only. Outputs are committed and reach WSL through git.
 
   Each icon may contain its own level's status role and no other; `frontier` and `info` never appear (rule 1 has no exception here). Enforced: the point is the icon's only rect and is filled with its level's role, every path is `accent_primary`.
 - The emblem, the fastfetch files and the issue files are Arch-only. They carry the lore (`theme/LORE.md`), which shared outputs must not: `validate` scans every shared output's text and path for the lore terms and checks where these targets write, and with them every other generator target and every target whose template names a display string.
-- The lock screen's emblem is a PNG (hyprlock loads no SVG), drawn by `emblem_png` from the same outlines as the SVGs: whole, engraved, 512 px. Its bytes are uncompressed so that they never depend on a zlib version. `validate` checks its size, transparent corners and colours.
+- The lock screen's emblem is a PNG (hyprlock loads no SVG), drawn by `emblem_png` from the same outlines as the SVGs: engraved, 512 px, stroke 0.034 W like the SVG master. Its bytes are uncompressed so that they never depend on a zlib version. `validate` checks its size, transparent corners and colours.
 - Display strings live in `theme/lore.toml` and nowhere else; templates name them as `@@{lore_<section>_<key>}`, code reads them through `theme/lore.py`. A missing or unknown key is an error. Every string is itself a lore term, is one line, and holds no character that a program showing it reads as syntax (`SYNTAX_CHARACTERS` in `theme/checks.py`); `boot.*` and `greeter.*` are printable ASCII.
 - `python -m theme validate` and every `render` check the in-memory render of the whole registry: logo and issue size, glyphs, placeholders and escaping; SVG well-formedness, square viewBox, transparency and colours. A failure blocks the render like a failed palette rule.
 - fastfetch runs once per graphical session, in the first interactive terminal (`env-arch/.config/zsh/env.zsh`), and never on WSL. `FASTFETCH_GREETING=window` shows it in every new terminal that is not nested instead; `off` disables it.

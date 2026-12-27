@@ -58,10 +58,9 @@ def make_target(*, name: str, environment: Environment, outputs: list[str]) -> T
     )
 
 
-def split_svg(*, colours: dict[str, str] | None = None, background: str | None = None) -> str:
-    """Return a solid split emblem in the test slot colours, or in the ones given."""
+def solid_svg(*, colours: dict[str, str] | None = None, background: str | None = None) -> str:
+    """Return a solid emblem in the test slot colours, or in the ones given."""
     return emblem_svg(
-        variant="split",
         form="solid",
         colours=PartColours(**(colours or SLOT_COLOURS)),
         background=background,
@@ -230,33 +229,33 @@ class SvgTests(unittest.TestCase):
 
     def test_generated_emblem_passes(self) -> None:
         """A document straight from the generator, with a comment before the root."""
-        self.assertEqual(self.problems(text=f"<!-- header -->\n{split_svg()}\n"), [])
-        self.assertEqual(self.problems(text=split_svg().replace("#111111", "#111111".upper())), [])
+        self.assertEqual(self.problems(text=f"<!-- header -->\n{solid_svg()}\n"), [])
+        self.assertEqual(self.problems(text=solid_svg().replace("#111111", "#111111".upper())), [])
 
     def test_malformed_xml_is_reported(self) -> None:
         """An unclosed element, or a comment holding a double hyphen."""
-        self.assertIn("is not well-formed XML", self.problems(text=split_svg()[:-6])[0])
+        self.assertIn("is not well-formed XML", self.problems(text=solid_svg()[:-6])[0])
         self.assertIn(
-            "is not well-formed XML", self.problems(text=f"<!-- a -- b -->{split_svg()}")[0]
+            "is not well-formed XML", self.problems(text=f"<!-- a -- b -->{solid_svg()}")[0]
         )
 
     def test_a_viewbox_that_is_not_square_is_reported(self) -> None:
         """Width and height must be equal; a missing viewBox fails too."""
-        wide = split_svg().replace('viewBox="0 0 1.1600 1.1600"', 'viewBox="0 0 2 1.16"')
+        wide = solid_svg().replace('viewBox="0 0 1.1600 1.1600"', 'viewBox="0 0 2 1.16"')
         self.assertIn("viewBox is not square (2 x 1.16)", self.problems(text=wide))
-        missing = split_svg().replace('viewBox="0 0 1.1600 1.1600"', "")
+        missing = solid_svg().replace('viewBox="0 0 1.1600 1.1600"', "")
         self.assertEqual(self.problems(text=missing), ["has no usable viewBox (None)"])
 
     def test_a_forbidden_colour_is_reported_by_role(self) -> None:
         """A slot drawn in the colour of frontier or a status role fails, in any letter case."""
         for written in ("#ff0000", "#FF0000"):
             with self.subTest(written=written):
-                text = split_svg(colours={**SLOT_COLOURS, "point": written})
+                text = solid_svg(colours={**SLOT_COLOURS, "point": written})
                 self.assertIn("uses #ff0000, the colour of frontier", self.problems(text=text))
 
     def test_a_missing_or_foreign_colour_is_reported(self) -> None:
         """Every slot must be drawn, and nothing in a colour that is no slot's."""
-        text = split_svg(colours={**SLOT_COLOURS, "base": "#abcdef"})
+        text = solid_svg(colours={**SLOT_COLOURS, "base": "#abcdef"})
         self.assertEqual(
             self.problems(text=text),
             [
@@ -274,9 +273,9 @@ class SvgTests(unittest.TestCase):
         """Named colours, rgb(), short hex and style attributes cannot carry a colour."""
         for written in ("red", "rgb(255, 0, 0)", "#f00", "currentColor"):
             with self.subTest(written=written):
-                text = split_svg(colours={**SLOT_COLOURS, "point": written})
+                text = solid_svg(colours={**SLOT_COLOURS, "point": written})
                 self.assertIn(f"fill {written!r} is not none or #rrggbb", self.problems(text=text))
-        styled = split_svg().replace("<rect ", '<rect style="fill:#ff0000" ')
+        styled = solid_svg().replace("<rect ", '<rect style="fill:#ff0000" ')
         self.assertIn(
             "has a style attribute (colours must be fill or stroke attributes)",
             self.problems(text=styled),
@@ -286,7 +285,7 @@ class SvgTests(unittest.TestCase):
         """A rect covering the viewBox fails even in a slot colour; the point's rect does not."""
         self.assertIn(
             "has a rect covering the viewBox (the background is transparent)",
-            self.problems(text=split_svg(background="#222222")),
+            self.problems(text=solid_svg(background="#222222")),
         )
 
     def test_slot_tables_may_not_name_frontier_or_a_status(self) -> None:
@@ -389,7 +388,6 @@ class PlacementTests(unittest.TestCase):
             ),
             make_target(name="fastfetch", environment="arch", outputs=["fastfetch/.config/a"]),
             make_target(name="issue", environment="arch", outputs=["system-arch/issue/a.txt"]),
-            make_target(name="issue-split", environment="arch", outputs=["system-arch/issue/b"]),
             make_target(name="emblem-lock", environment="arch", outputs=["system-arch/a.png"]),
         ]
 
@@ -400,7 +398,7 @@ class PlacementTests(unittest.TestCase):
     def test_shipped_registry_is_placed_correctly(self) -> None:
         """All Arch-only targets exist in the registry and declare arch."""
         by_name = {target.name: target for target in load_targets()}
-        for name in ("emblem", "emblem-bar", "emblem-lock", "fastfetch", "issue", "issue-split"):
+        for name in ("emblem", "emblem-bar", "emblem-lock", "fastfetch", "issue"):
             self.assertEqual(by_name[name].environment, "arch")
 
     def test_a_missing_target_is_reported(self) -> None:
@@ -489,9 +487,9 @@ class CheckOutputsTests(RenderEditMixin, unittest.TestCase):
         problems = self.check(
             edit={
                 "fastfetch/.config/fastfetch/logo-compact.txt": "$0\nb\nc\n",
-                "system-arch/issue/issue-compact-whole.txt": "a@\nb\nc\n",
+                "system-arch/issue/issue-compact-split.txt": "a@\nb\nc\n",
                 "system-arch/issue/issue-compact-split-agetty.txt": "a\\b\nc\nd\n",
-                "system-arch/emblem/emblem-whole-solid.svg": (
+                "system-arch/emblem/emblem-split-solid.svg": (
                     f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">'
                     f'<path fill="{frontier}"/></svg>'
                 ),
@@ -501,13 +499,13 @@ class CheckOutputsTests(RenderEditMixin, unittest.TestCase):
             "fastfetch/.config/fastfetch/logo-compact.txt: line 1 has a $ that is not $1-$9 or $$",
             problems,
         )
-        self.assertIn("system-arch/issue/issue-compact-whole.txt: contains @", problems)
+        self.assertIn("system-arch/issue/issue-compact-split.txt: contains @", problems)
         self.assertIn(
             "system-arch/issue/issue-compact-split-agetty.txt: has a backslash that is not doubled",
             problems,
         )
         self.assertIn(
-            f"system-arch/emblem/emblem-whole-solid.svg: uses {frontier}, the colour of frontier",
+            f"system-arch/emblem/emblem-split-solid.svg: uses {frontier}, the colour of frontier",
             problems,
         )
 
@@ -531,7 +529,7 @@ class PngTests(unittest.TestCase):
 
     COLOURS = PartColours(**SLOT_COLOURS)
 
-    def problems(self, *, data: bytes, slots: tuple[str, ...] = ("base",)) -> list[str]:
+    def problems(self, *, data: bytes, slots: tuple[str, ...] = tuple(SLOT_COLOURS)) -> list[str]:
         """Check a PNG as a 32 px image that draws the given slots."""
         return png_problems(
             data=data, size_px=32, slot_colours={slot: SLOT_COLOURS[slot] for slot in slots}
@@ -539,16 +537,15 @@ class PngTests(unittest.TestCase):
 
     def test_the_generator_passes_and_every_other_picture_is_reported(self) -> None:
         """Wrong size, wrong colours, damaged data and a covered corner."""
-        whole = emblem_png(variant="whole", form="solid", colours=self.COLOURS, size_px=32)
-        split = emblem_png(variant="split", form="solid", colours=self.COLOURS, size_px=32)
-        self.assertEqual(self.problems(data=whole), [])
-        self.assertEqual(self.problems(data=split, slots=("capstone", "base", "point")), [])
+        shipped = emblem_png(form="solid", colours=self.COLOURS, size_px=32)
+        self.assertEqual(self.problems(data=shipped), [])
         self.assertEqual(
-            self.problems(data=split), ["draws #111111, #222222, #333333, not #222222"]
+            self.problems(data=shipped, slots=("base",)),
+            ["draws #111111, #222222, #333333, not #222222"],
         )
-        larger = emblem_png(variant="whole", form="solid", colours=self.COLOURS, size_px=48)
+        larger = emblem_png(form="solid", colours=self.COLOURS, size_px=48)
         self.assertEqual(self.problems(data=larger), ["is not an 8-bit RGBA PNG of 32 x 32 pixels"])
-        self.assertIn("is not a readable PNG", self.problems(data=whole[:60])[0])
+        self.assertIn("is not a readable PNG", self.problems(data=shipped[:60])[0])
 
     def test_images_are_scanned_by_path_only(self) -> None:
         """Bytes hold no text to scan, but their file name still counts."""
@@ -636,7 +633,7 @@ class BarIconTests(RenderEditMixin, unittest.TestCase):
         output = "system-arch/emblem/emblem-split-24.svg"
         error = self.roles["error"]
         accent = self.roles["accent_primary"]
-        # The point is the last element of a split emblem.
+        # The point is the last element of an emblem.
         text = self.rendered["emblem"][Path(output)].replace(
             f'fill="{accent}"/></svg>', f'fill="{error}"/></svg>'
         )

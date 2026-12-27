@@ -291,7 +291,6 @@ class CommandTests(unittest.TestCase):
             self.assertNotIn(load_lore().render_ok.body, notification[-1])
             # Generate-only targets changed too, but nothing about them needs doing.
             self.assertNotIn("emblem", notification[-1])
-            self.assertNotIn("issue-split", notification[-1])
 
     def test_quiet_success_toast_replaces_the_previous_one(self) -> None:
         """The success toast is low urgency and carries the replace hint."""

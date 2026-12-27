@@ -1,7 +1,6 @@
-"""Parametric geometry for the theme emblem (whole and split variants).
+"""Parametric geometry for the theme emblem (capstone, gap, base with a dish, point).
 
-What: builds square SVG documents and PNG images of the emblem in two variants ("whole": the
-complete triangle; "split": capstone, gap, base with a dish, and a point) and
+What: builds square SVG documents and PNG images of the emblem in
 two forms ("engraved": uniform-stroke outlines; "solid": filled shapes).
 How: proportions are normalised to base width W = 1 with the apex at the top
 and y pointing down. Without a pixel size the SVG is resolution-free. With a
@@ -26,7 +25,6 @@ from typing import Literal
 SQRT3 = math.sqrt(3.0)
 HEIGHT = SQRT3 / 2  # equilateral triangle: H = sqrt(3) / 2 * W
 
-type Variant = Literal["whole", "split"]
 type Form = Literal["engraved", "solid"]
 type PointShape = Literal["square", "round"]
 type Point = tuple[float, float]
@@ -65,7 +63,7 @@ class PixelMinimums:
 
 @dataclass(frozen=True, kw_only=True)
 class PartColours:
-    """Resolved colour per part. For the whole variant only `base` is used."""
+    """Resolved colour per part."""
 
     capstone: str
     base: str
@@ -106,7 +104,6 @@ def form_for_size(*, size_px: int) -> Form:
 
 def emblem_svg(
     *,
-    variant: Variant,
     form: Form,
     colours: PartColours,
     geometry: Geometry | None = None,
@@ -115,7 +112,7 @@ def emblem_svg(
 ) -> str:
     """Return a square SVG of the emblem.
 
-    What: the emblem in one variant and form, resolution-free or fitted to a pixel size.
+    What: the emblem in one form, resolution-free or fitted to a pixel size.
     How: computes a layout (normalised, or in pixels when size_px is given), then
     draws the closed paths with every vertex on the triangle's side lines. Without
     `geometry` the default proportions are used; without `background` it is transparent.
@@ -125,22 +122,21 @@ def emblem_svg(
     layout = compute_layout(geometry=geometry, form=form, size_px=size_px)
 
     parts: list[str] = []
-    for part, points in outlines(variant=variant, layout=layout).items():
+    for part, points in outlines(layout=layout).items():
         path = "M" + "L".join(f"{x:.4f} {y:.4f}" for x, y in points) + "Z"
         colour = colours.capstone if part == "capstone" else colours.base
         parts.append(_shape(path=path, colour=colour, form=form, stroke=layout.stroke))
-    if variant == "split":
-        size = layout.point_size
-        if geometry.point_shape == "square":
-            parts.append(
-                f'<rect x="{layout.point_left:.4f}" y="{layout.point_top:.4f}" '
-                f'width="{size:.4f}" height="{size:.4f}" fill="{colours.point}"/>'
-            )
-        else:
-            parts.append(
-                f'<circle cx="{layout.axis:.4f}" cy="{layout.point_top + size / 2:.4f}" '
-                f'r="{size / 2:.4f}" fill="{colours.point}"/>'
-            )
+    size = layout.point_size
+    if geometry.point_shape == "square":
+        parts.append(
+            f'<rect x="{layout.point_left:.4f}" y="{layout.point_top:.4f}" '
+            f'width="{size:.4f}" height="{size:.4f}" fill="{colours.point}"/>'
+        )
+    else:
+        parts.append(
+            f'<circle cx="{layout.axis:.4f}" cy="{layout.point_top + size / 2:.4f}" '
+            f'r="{size / 2:.4f}" fill="{colours.point}"/>'
+        )
     side = layout.side
     backdrop = (
         f'<rect width="{side:.4f}" height="{side:.4f}" fill="{background}"/>' if background else ""
@@ -152,11 +148,10 @@ def emblem_svg(
     )
 
 
-def outlines(*, variant: Variant, layout: Layout) -> dict[str, tuple[Point, ...]]:
+def outlines(*, layout: Layout) -> dict[str, tuple[Point, ...]]:
     """Return the closed outline of each part, clockwise on screen, by part name.
 
-    What: `base` alone for the whole variant; `capstone` and `base` for the split one.
-    The point is not an outline: it is `layout.point_*`.
+    What: `capstone` and `base`. The point is not an outline: it is `layout.point_*`.
     How: every outer vertex sits on the triangle's side lines; the dish is a notch in
     the base's top edge.
     Why: the SVG and the PNG draw the same vertices.
@@ -167,8 +162,6 @@ def outlines(*, variant: Variant, layout: Layout) -> dict[str, tuple[Point, ...]
         return layout.axis + side * (depth_y - layout.apex) / SQRT3, depth_y
 
     apex = (layout.axis, layout.apex)
-    if variant == "whole":
-        return {"base": (apex, at(layout.bottom, 1), at(layout.bottom, -1))}
     top_y, dish_y = layout.base_top, layout.dish_bottom
     dish_top = layout.dish_top_half
     dish_bottom = dish_top - (dish_y - top_y) / SQRT3
@@ -190,7 +183,6 @@ def outlines(*, variant: Variant, layout: Layout) -> dict[str, tuple[Point, ...]
 @functools.cache
 def emblem_png(
     *,
-    variant: Variant,
     form: Form,
     colours: PartColours,
     size_px: int,
@@ -213,22 +205,21 @@ def emblem_png(
         raise ValueError("a PNG emblem supports the square point only")
     layout = compute_layout(geometry=geometry, form=form, size_px=size_px)
     drawn: list[tuple[str, list[tuple[Point, ...]]]] = []
-    for part, points in outlines(variant=variant, layout=layout).items():
+    for part, points in outlines(layout=layout).items():
         colour = colours.capstone if part == "capstone" else colours.base
         rings = [points]
         if form == "engraved":
             half = layout.stroke / 2
             rings = [offset_outline(points=points, distance=d) for d in (half, -half)]
         drawn.append((colour, rings))
-    if variant == "split":
-        left, top, size = layout.point_left, layout.point_top, layout.point_size
-        corners = (
-            (left, top),
-            (left + size, top),
-            (left + size, top + size),
-            (left, top + size),
-        )
-        drawn.append((colours.point, [corners]))
+    left, top, size = layout.point_left, layout.point_top, layout.point_size
+    corners = (
+        (left, top),
+        (left + size, top),
+        (left + size, top + size),
+        (left, top + size),
+    )
+    drawn.append((colours.point, [corners]))
 
     full = PNG_SAMPLES**2
     covered = [0] * (size_px * size_px)

@@ -48,7 +48,7 @@ generator = "emblem-bar"
 output_directory = "waybar/.config/waybar/status"
 environment = "arch"
 
-# The whole emblem as a PNG for the lock screen: hyprlock loads no SVG.
+# The emblem as a PNG for the lock screen: hyprlock loads no SVG.
 [emblem-lock]
 generator = "emblem-lock"
 output_directory = "hyprlock/.config/hypr"
@@ -164,16 +164,8 @@ environment = "arch"
 environment = "arch"
 manual_install = "see system-arch/INSTALL.md"
 files = [
-    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole.txt", header = false, centre_for_greeter = true },
-    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole-agetty.txt", header = false, centre_for_greeter = true, double_backslashes = true },
-]
-
-[issue-split]
-environment = "arch"
-generate_only = true
-files = [
-    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split.txt", header = false },
-    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split-agetty.txt", header = false, double_backslashes = true },
+    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split.txt", header = false, centre_for_greeter = true },
+    { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split-agetty.txt", header = false, centre_for_greeter = true, double_backslashes = true },
 ]
 
 [limine]

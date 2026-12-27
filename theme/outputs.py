@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from theme.colour import HexColour
-from theme.emblem import Form, Geometry, PartColours, Variant, emblem_png, emblem_svg
+from theme.emblem import Form, Geometry, PartColours, emblem_png, emblem_svg
 
 type Colouring = Literal["default", "two-tone"]
 
@@ -26,7 +26,7 @@ SLOT_TABLES: dict[Colouring, dict[str, str]] = {
     "default": SLOT_ROLES,
     "two-tone": TWO_TONE_SLOT_ROLES,
 }
-# Waybar status icons: the split emblem, solid, at the bar size. Only these icons use a
+# Waybar status icons: the emblem, solid, at the bar size. Only these icons use a
 # larger point (4 px at 24 px); the master geometry keeps its own.
 BAR_SIZE_PX = 24
 BAR_GEOMETRY = Geometry(point_size=0.18)
@@ -56,7 +56,7 @@ SLOT_CONTEXT_PREFIX = "slot_"
 class EmblemOutput:
     """One emblem image: its file name and what it shows.
 
-    What: variant, form and colouring, plus a pixel size for the fitted outputs.
+    What: form and colouring, plus a pixel size for the fitted outputs.
     How: a file name ending in `.png` makes a PNG, which needs `size_px`; anything else
     is an SVG, and without `size_px` a resolution-free master.
     Why: the list of outputs is data, so the registry, the renderer and the checks all
@@ -64,7 +64,6 @@ class EmblemOutput:
     """
 
     file_name: str
-    variant: Variant
     form: Form
     colouring: Colouring = "default"
     size_px: int | None = None
@@ -73,23 +72,19 @@ class EmblemOutput:
 
 
 EMBLEM_OUTPUTS: tuple[EmblemOutput, ...] = (
-    EmblemOutput(file_name="emblem-whole-engraved.svg", variant="whole", form="engraved"),
-    EmblemOutput(file_name="emblem-whole-solid.svg", variant="whole", form="solid"),
-    EmblemOutput(file_name="emblem-split-engraved.svg", variant="split", form="engraved"),
-    EmblemOutput(file_name="emblem-split-solid.svg", variant="split", form="solid"),
-    EmblemOutput(file_name="emblem-split-16.svg", variant="split", form="solid", size_px=16),
-    EmblemOutput(file_name="emblem-split-24.svg", variant="split", form="solid", size_px=24),
-    EmblemOutput(file_name="emblem-split-32.svg", variant="split", form="solid", size_px=32),
-    EmblemOutput(file_name="emblem-split-48.svg", variant="split", form="engraved", size_px=48),
+    EmblemOutput(file_name="emblem-split-engraved.svg", form="engraved"),
+    EmblemOutput(file_name="emblem-split-solid.svg", form="solid"),
+    EmblemOutput(file_name="emblem-split-16.svg", form="solid", size_px=16),
+    EmblemOutput(file_name="emblem-split-24.svg", form="solid", size_px=24),
+    EmblemOutput(file_name="emblem-split-32.svg", form="solid", size_px=32),
+    EmblemOutput(file_name="emblem-split-48.svg", form="engraved", size_px=48),
     EmblemOutput(
         file_name="emblem-split-engraved-two-tone.svg",
-        variant="split",
         form="engraved",
         colouring="two-tone",
     ),
     EmblemOutput(
         file_name="emblem-split-solid-two-tone.svg",
-        variant="split",
         form="solid",
         colouring="two-tone",
     ),
@@ -99,7 +94,6 @@ EMBLEM_OUTPUTS: tuple[EmblemOutput, ...] = (
 BAR_OUTPUTS: tuple[EmblemOutput, ...] = tuple(
     EmblemOutput(
         file_name=f"emblem-bar-{level}.svg",
-        variant="split",
         form="solid",
         size_px=BAR_SIZE_PX,
         geometry=BAR_GEOMETRY,
@@ -112,9 +106,7 @@ BAR_OUTPUTS: tuple[EmblemOutput, ...] = tuple(
 # The lock screen's emblem. hyprlock loads no SVG, and the size leaves room for scaling.
 LOCK_SIZE_PX = 512
 LOCK_OUTPUTS: tuple[EmblemOutput, ...] = (
-    EmblemOutput(
-        file_name="emblem-whole.png", variant="whole", form="engraved", size_px=LOCK_SIZE_PX
-    ),
+    EmblemOutput(file_name="emblem-split.png", form="engraved", size_px=LOCK_SIZE_PX),
 )
 
 
@@ -123,11 +115,6 @@ def slot_table(*, output: EmblemOutput) -> dict[str, str]:
     if output.bar_level is not None:
         return BAR_SLOT_TABLES[output.bar_level]
     return SLOT_TABLES[output.colouring]
-
-
-def slots_drawn(*, variant: Variant) -> tuple[str, ...]:
-    """Return the slots a variant draws: the whole triangle is the base slot alone."""
-    return ("base",) if variant == "whole" else ("capstone", "base", "point")
 
 
 def add_slot_colours(*, colours: dict[str, HexColour]) -> dict[str, HexColour]:
@@ -169,7 +156,6 @@ def render_emblem(*, output: EmblemOutput, colours: dict[str, str], header: str)
         if output.size_px is None:
             raise ValueError(f"{output.file_name}: a PNG needs a pixel size")
         return emblem_png(
-            variant=output.variant,
             form=output.form,
             colours=part_colours,
             size_px=output.size_px,
@@ -177,7 +163,6 @@ def render_emblem(*, output: EmblemOutput, colours: dict[str, str], header: str)
             comment=header,
         )
     svg = emblem_svg(
-        variant=output.variant,
         form=output.form,
         colours=part_colours,
         geometry=output.geometry,

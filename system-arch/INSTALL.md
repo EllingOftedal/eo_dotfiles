@@ -1,12 +1,12 @@
 # Installing the system fragments (Arch)
 
-The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped. `emblem/` and the split files in `issue/` are the exception: they are generated only (see the section near the end).
+The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped. `emblem/` and `issue/issue-compact-split.txt` are the exception: they are generated only (see the section near the end).
 
 | File | Goes into | Covered by Snapper |
 |---|---|---|
 | `greetd/tuigreet-theme.txt` | `/etc/greetd/config.toml` | yes |
 | `greetd/vt-palette.txt` | the kernel command line | depends on where it is defined |
-| `issue/issue-compact-whole-agetty.txt` | `/etc/issue` | yes |
+| `issue/issue-compact-split-agetty.txt` | `/etc/issue` | yes |
 | `limine/theme.conf` | `/boot/limine.conf` | **no**: `/boot` is the FAT32 ESP |
 
 Every command assumes the repository is at `~/dotfiles`. Lines in the rendered files that start with `#` are comments; the payload of the two `greetd/` files is their last line.
@@ -216,21 +216,21 @@ Not verified:
 
 ## Part 4: greeter emblem and text (`/etc/issue`)
 
-`issue/issue-compact-whole-agetty.txt` is the whole emblem and the two `greeter` lines of `theme/lore.toml`. tuigreet shows it above the prompt with `--issue`, and agetty shows it on the text consoles (Ctrl+Alt+F2 and up).
+`issue/issue-compact-split-agetty.txt` is the split emblem and the two `greeter` lines of `theme/lore.toml`. tuigreet shows it above the prompt with `--issue`, and agetty shows it on the text consoles (Ctrl+Alt+F2 and up).
 
 The file is indented to the middle of tuigreet's prompt box (80 columns, 76 inside border and padding). `--greet-align left` is required: tuigreet's own centring treats every row alone, and the triangle leans. If you ever pass `--width`, change `GREETER_COLUMNS` in `theme/render.py` to match. On a text console the art sits at the same indent. `--greeting` is not used: tuigreet refuses it together with `--issue`.
 
 1. Preview, without root. The file replaces `/etc/issue` only inside a temporary namespace. Close the terminal window if the greeter does not quit:
 
    ```bash
-   unshare -rm sh -c 'mount --bind ~/dotfiles/system-arch/issue/issue-compact-whole-agetty.txt /etc/issue && tuigreet --time --mock --issue --greet-align left'
+   unshare -rm sh -c 'mount --bind ~/dotfiles/system-arch/issue/issue-compact-split-agetty.txt /etc/issue && tuigreet --time --mock --issue --greet-align left'
    ```
 
 2. Back up, install and compare. The snapshot at the top of this file covers `/etc` too.
 
    ```bash
    sudo cp -p /etc/issue /etc/issue.bak
-   sudo install -m 644 ~/dotfiles/system-arch/issue/issue-compact-whole-agetty.txt /etc/issue
+   sudo install -m 644 ~/dotfiles/system-arch/issue/issue-compact-split-agetty.txt /etc/issue
    diff /etc/issue.bak /etc/issue
    ```
 
@@ -248,33 +248,30 @@ sudo systemctl restart greetd
 
 Not verified: whether a package update brings its own `/etc/issue`. If pacman reports `/etc/issue.pacnew`, keep the installed file.
 
-## Generated, not installed: emblem and split issue files
+## Generated, not installed: emblem files and the raw issue file
 
-`emblem/` and the split files in `issue/` are rendered here and installed nowhere.
+These files are rendered here and installed nowhere.
 
 | Files | What they are |
 |---|---|
-| `emblem/emblem-whole-{engraved,solid}.svg` | the complete triangle, resolution-free |
 | `emblem/emblem-split-{engraved,solid}.svg`, and the same with `-two-tone` | the split emblem, resolution-free; two-tone draws the base in `fg` |
 | `emblem/emblem-split-{16,24,32}.svg` | solid, fitted to the pixel grid at that size |
 | `emblem/emblem-split-48.svg` | engraved with a 1 px stroke, fitted to the pixel grid |
-| `issue/issue-compact-split.txt` | the ASCII art as drawn |
-| `issue/issue-compact-split-agetty.txt` | the same art with every `\` written as `\\` |
-| `issue/issue-compact-whole.txt` | the installed file of part 4 before its backslashes are doubled |
+| `issue/issue-compact-split.txt` | the installed file of part 4 before its backslashes are doubled |
 
 Open them with any SVG viewer, for example `xdg-open ~/dotfiles/system-arch/emblem/emblem-split-engraved.svg`.
 
 ### Which issue file a program can show
 
-Getty programs read a backslash plus the next character as an escape code, and both drawings need `\` for the right side of the triangle.
+Getty programs read a backslash plus the next character as an escape code, and the drawing needs `\` for the right side of the triangle.
 
-- **agetty** (util-linux 2.42.4, checked 2026-12-18 with `agetty --show-issue --issue-file <file>`): it drops a lone backslash and prints the character after it. The raw `issue-compact-whole.txt` loses the whole right side (`    /`, `   /  `, ...), and in the raw split file ` / \__/ \` shows as ` / __/ `. The `-agetty` files display exactly as the art. So agetty needs the `-agetty` variant.
+- **agetty** (util-linux 2.42.4, checked 2026-12-18 with `agetty --show-issue --issue-file <file>`): it drops a lone backslash and prints the character after it. In the raw file ` / \__/ \` shows as ` / __/ `. The `-agetty` file displays exactly as the art. So agetty needs the `-agetty` variant.
 
   ```bash
   agetty --show-issue --issue-file ~/dotfiles/system-arch/issue/issue-compact-split-agetty.txt
   ```
 
-- **tuigreet** (0.11.2): `--issue` reads `/etc/issue`; the path is fixed. It turns `\\` into `\`, like agetty, so the `-agetty` file serves both programs. Settled by the Architect on 2026-12-27 by showing that file in place of `/etc/issue` inside a temporary mount namespace (the command is in part 4, step 1): the triangle had single backslashes.
+- **tuigreet** (0.11.2): `--issue` reads `/etc/issue`; the path is fixed. It turns `\\` into `\`, like agetty, so the `-agetty` file serves both programs. Settled by the Architect on 2026-12-27 by showing that file in place of `/etc/issue` inside a temporary mount namespace (the command is in part 4, step 1): the emblem (then the complete triangle) had single backslashes.
 
 ## After a palette change
 

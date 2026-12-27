@@ -207,13 +207,11 @@ class RegistryTests(unittest.TestCase):
                         self.assertEqual(text.encode(), file.template.read_bytes())
 
     def test_generator_files_are_known_without_rendering(self) -> None:
-        """The emblem target lists exactly the ten SVGs, in the generator's order."""
+        """The emblem target lists exactly the eight SVGs, in the generator's order."""
         (emblem,) = [target for target in load_targets() if target.name == "emblem"]
         self.assertEqual(
             [file.output.name for file in emblem.files],
             [
-                "emblem-whole-engraved.svg",
-                "emblem-whole-solid.svg",
                 "emblem-split-engraved.svg",
                 "emblem-split-solid.svg",
                 "emblem-split-16.svg",
@@ -224,10 +222,10 @@ class RegistryTests(unittest.TestCase):
                 "emblem-split-solid-two-tone.svg",
             ],
         )
-        self.assertEqual(len(EMBLEM_OUTPUTS), 10)
+        self.assertEqual(len(EMBLEM_OUTPUTS), 8)
         self.assertTrue(all(file.template is None and file.header for file in emblem.files))
 
-    def test_bar_icons_are_four_fitted_split_emblems(self) -> None:
+    def test_bar_icons_are_four_fitted_emblems(self) -> None:
         """The status icons: one per level, 24 px, square, with a 4 px point."""
         (bar,) = [target for target in load_targets() if target.name == "emblem-bar"]
         self.assertEqual(
@@ -249,16 +247,13 @@ class RegistryTests(unittest.TestCase):
         """A `double_backslashes` file is its raw sibling with each backslash written twice."""
         palette = load_palette()
         context = shipped_context(palette=palette)
-        issues = [target for target in load_targets() if target.name.startswith("issue")]
-        self.assertEqual(len(issues), 2)
-        for issue in issues:
-            rendered = render_target(target=issue, context=context)
-            (file,) = [file for file in issue.files if file.double_backslashes]
-            (raw_file,) = [file for file in issue.files if not file.double_backslashes]
-            with self.subTest(output=file.output):
-                raw = rendered[raw_file.output]
-                self.assertIn("\\", raw)
-                self.assertEqual(rendered[file.output], raw.replace("\\", "\\" * 2))
+        (issue,) = [target for target in load_targets() if target.name == "issue"]
+        rendered = render_target(target=issue, context=context)
+        (file,) = [file for file in issue.files if file.double_backslashes]
+        (raw_file,) = [file for file in issue.files if not file.double_backslashes]
+        raw = rendered[raw_file.output]
+        self.assertIn("\\", raw)
+        self.assertEqual(rendered[file.output], raw.replace("\\", "\\" * 2))
 
     def test_the_greeter_text_is_centred_with_the_art_as_one_block(self) -> None:
         """The art keeps its shape, later rows get their own indent, none a trailing space."""
@@ -284,7 +279,7 @@ class RegistryTests(unittest.TestCase):
         with contextlib.redirect_stdout(listing):
             self.assertEqual(run_list(), 0)
         generate_only = [target for target in load_targets() if target.generate_only]
-        self.assertEqual({target.name for target in generate_only}, {"emblem", "issue-split"})
+        self.assertEqual({target.name for target in generate_only}, {"emblem"})
         for target in generate_only:
             lines = [
                 line
@@ -403,7 +398,7 @@ class RenderCommandTests(unittest.TestCase):
                 check=False,
                 allow_failures=False,
             )
-        self.assertIn("emblem-whole.png (binary, ", report.getvalue())
+        self.assertIn("emblem-split.png (binary, ", report.getvalue())
 
     def test_committed_outputs_are_up_to_date(self) -> None:
         """The outputs in the repository match what the palette renders."""

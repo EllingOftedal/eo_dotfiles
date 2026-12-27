@@ -3,3 +3,6 @@
   _ () _
  / \__/ \
 /________\
+
+@@{lore_greeter_title}
+@@{lore_greeter_subtitle}

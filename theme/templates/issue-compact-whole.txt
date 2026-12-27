@@ -1,8 +1,0 @@
-    /\
-   /  \
-  /    \
- /      \
-/________\
-
-@@{lore_greeter_title}
-@@{lore_greeter_subtitle}

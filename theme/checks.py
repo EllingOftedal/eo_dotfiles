@@ -14,7 +14,7 @@ from pathlib import Path
 from theme.colour import HexColour
 from theme.emblem import PNG_SIGNATURE
 from theme.lore import LORE_CONTEXT_PREFIX, Lore
-from theme.outputs import SLOT_TABLES, EmblemOutput, slot_table, slots_drawn
+from theme.outputs import SLOT_TABLES, EmblemOutput, slot_table
 from theme.palette import REQUIRED_SECTIONS
 from theme.render import (
     BAR_GENERATOR,
@@ -42,15 +42,13 @@ LORE_TERMS: tuple[str, ...] = (
 
 # Targets whose outputs must never reach a package that WSL also stows.
 FASTFETCH_TARGET = "fastfetch"
-ISSUE_TARGET = "issue"  # the whole emblem, installed as /etc/issue
-ISSUE_SPLIT_TARGET = "issue-split"  # generated only
+ISSUE_TARGET = "issue"  # installed as /etc/issue
 ARCH_ONLY_TARGETS: tuple[str, ...] = (
     EMBLEM_GENERATOR,
     BAR_GENERATOR,
     LOCK_GENERATOR,
     FASTFETCH_TARGET,
     ISSUE_TARGET,
-    ISSUE_SPLIT_TARGET,
 )
 ARCH_SYSTEM_DIRECTORY = "system-arch"
 
@@ -91,7 +89,7 @@ LOGO_LIMITS: dict[str, TextLimits] = {
     "logo.txt": TextLimits(maximum_columns=40, minimum_rows=10, maximum_rows=18),
     "logo-compact.txt": TextLimits(maximum_columns=48, minimum_rows=3, maximum_rows=6),
 }
-# Eight rows: the five of the whole emblem, a blank line and the greeter's two lines.
+# Eight rows: the five of the emblem, a blank line and the greeter's two lines.
 ISSUE_LIMITS = TextLimits(maximum_columns=48, minimum_rows=3, maximum_rows=8)
 
 _PLACEHOLDER_PATTERN = re.compile(r"\$\$|\$[1-9]|\$")
@@ -386,9 +384,7 @@ def _emblem_target_problems(
     outputs: tuple[EmblemOutput, ...] = GENERATOR_OUTPUTS[target.generator or ""]
     for file, emblem_output in zip(target.files, outputs, strict=True):
         table = slot_table(output=emblem_output)
-        slot_colours = {
-            slot: roles[table[slot]] for slot in slots_drawn(variant=emblem_output.variant)
-        }
+        slot_colours = {slot: roles[role] for slot, role in table.items()}
         content = rendered[file.output]
         if isinstance(content, bytes):
             found = png_problems(
@@ -588,7 +584,7 @@ def check_outputs(
     forbidden_colours = {roles[role].lower(): role for role in FORBIDDEN_EMBLEM_ROLES}
     for target in targets:
         files = rendered[target.name]
-        if target.name in (FASTFETCH_TARGET, ISSUE_TARGET, ISSUE_SPLIT_TARGET):
+        if target.name in (FASTFETCH_TARGET, ISSUE_TARGET):
             problems += _text_target_problems(target=target, rendered=files)
         elif target.generator is not None:
             problems += _emblem_target_problems(
