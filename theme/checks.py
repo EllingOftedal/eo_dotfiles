@@ -1,15 +1,18 @@
-"""Checks on rendered outputs: logo and issue text, emblem SVGs, lore and placement.
+"""Checks on rendered outputs: logo and issue text, emblem images, lore and placement.
 
 Every check reads the in-memory render of the whole registry, never the files on disk,
 and returns plain messages. Nothing here changes an output.
 """
 
 import re
+import struct
 import xml.etree.ElementTree as ElementTree
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
 from theme.colour import HexColour
+from theme.emblem import PNG_SIGNATURE
 from theme.lore import LORE_CONTEXT_PREFIX, Lore
 from theme.outputs import SLOT_TABLES, EmblemOutput, slot_table, slots_drawn
 from theme.palette import REQUIRED_SECTIONS
@@ -17,6 +20,8 @@ from theme.render import (
     BAR_GENERATOR,
     EMBLEM_GENERATOR,
     GENERATOR_OUTPUTS,
+    GREETER_COLUMNS,
+    LOCK_GENERATOR,
     REPOSITORY_ROOT,
     Target,
     TargetFile,
@@ -37,18 +42,18 @@ LORE_TERMS: tuple[str, ...] = (
 
 # Targets whose outputs must never reach a package that WSL also stows.
 FASTFETCH_TARGET = "fastfetch"
-ISSUE_TARGET = "issue"
+ISSUE_TARGET = "issue"  # the whole emblem, installed as /etc/issue
+ISSUE_SPLIT_TARGET = "issue-split"  # generated only
 ARCH_ONLY_TARGETS: tuple[str, ...] = (
     EMBLEM_GENERATOR,
     BAR_GENERATOR,
+    LOCK_GENERATOR,
     FASTFETCH_TARGET,
     ISSUE_TARGET,
+    ISSUE_SPLIT_TARGET,
 )
 ARCH_SYSTEM_DIRECTORY = "system-arch"
 
-# tuigreet's text width: the prompt box (`--width`, default 80) less a border and a
-# column of container padding on each side.
-GREETER_COLUMNS = 80 - 2 * (1 + 1)
 # Characters no display string may hold, because some program that shows one reads them as
 # syntax: comments, variables, macros and escapes (Limine, hyprlock), Pango markup
 # (hyprlock, mako) and getty escapes.
@@ -86,7 +91,8 @@ LOGO_LIMITS: dict[str, TextLimits] = {
     "logo.txt": TextLimits(maximum_columns=40, minimum_rows=10, maximum_rows=18),
     "logo-compact.txt": TextLimits(maximum_columns=48, minimum_rows=3, maximum_rows=6),
 }
-ISSUE_LIMITS = TextLimits(maximum_columns=48, minimum_rows=3, maximum_rows=6)
+# Eight rows: the five of the whole emblem, a blank line and the greeter's two lines.
+ISSUE_LIMITS = TextLimits(maximum_columns=48, minimum_rows=3, maximum_rows=8)
 
 _PLACEHOLDER_PATTERN = re.compile(r"\$\$|\$[1-9]|\$")
 _HEX_COLOUR_PATTERN = re.compile(r"#[0-9a-f]{6}")
@@ -288,6 +294,46 @@ def svg_problems(
     return problems
 
 
+def png_problems(*, data: bytes, size_px: int, slot_colours: dict[str, HexColour]) -> list[str]:
+    """Check one emblem PNG: its size, a transparent background and its slots' colours.
+
+    What: an 8-bit RGBA image of `size_px` squared whose corners are transparent and
+    whose visible pixels hold exactly the colours of the slots it draws.
+    How: reads the chunks `theme.emblem` writes (one IDAT, no row filters); anything
+    else is reported as unreadable.
+    Why: the counterpart of `svg_problems` for the one format without colour attributes.
+    """
+    chunks: dict[bytes, bytes] = {}
+    position = len(PNG_SIGNATURE)
+    try:
+        while position < len(data):
+            (length,) = struct.unpack_from(">I", data, position)
+            kind = data[position + 4 : position + 8]
+            chunks[kind] = data[position + 8 : position + 8 + length]
+            position += length + 12
+        header = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
+        scanlines = zlib.decompress(chunks[b"IDAT"])
+    except (struct.error, KeyError, zlib.error) as error:
+        return [f"is not a readable PNG ({type(error).__name__})"]
+    if not data.startswith(PNG_SIGNATURE) or header != (size_px, size_px, 8, 6, 0, 0, 0):
+        return [f"is not an 8-bit RGBA PNG of {size_px} x {size_px} pixels"]
+    stride = 4 * size_px + 1
+    rows = [scanlines[start + 1 : start + stride] for start in range(0, len(scanlines), stride)]
+    if len(rows) != size_px or any(scanlines[::stride]):
+        return ["has filtered or missing rows"]
+    problems: list[str] = []
+    if any(row[3] or row[-1] for row in (rows[0], rows[-1])):
+        problems.append("has a corner that is not transparent")
+    pixels = {pixel for (pixel,) in struct.iter_unpack("4s", b"".join(rows))}
+    used = {f"#{pixel[:3].hex()}" for pixel in pixels if pixel[3]}
+    expected = {colour.lower() for colour in slot_colours.values()}
+    if used != expected:
+        problems.append(
+            f"draws {', '.join(sorted(used)) or 'nothing'}, not {', '.join(sorted(expected))}"
+        )
+    return problems
+
+
 def bar_icon_problems(
     *, text: str, point_colour: HexColour, identity_colour: HexColour
 ) -> list[str]:
@@ -324,13 +370,13 @@ def bar_icon_problems(
 def _emblem_target_problems(
     *,
     target: Target,
-    rendered: dict[Path, str],
+    rendered: dict[Path, str | bytes],
     roles: dict[str, HexColour],
     forbidden_colours: dict[HexColour, str],
 ) -> list[str]:
-    """Check every SVG of a generator target against its own slot table.
+    """Check every image of a generator target against its own slot table.
 
-    What: the general SVG checks for each file; a status icon may also use its own
+    What: the general SVG or PNG checks for each file; a status icon may also use its own
     level's role, if that is a status role (no other, and never `frontier`), and must
     pass `bar_icon_problems`.
     How: the exception is scoped by the output entry, not by the file's contents.
@@ -343,6 +389,13 @@ def _emblem_target_problems(
         slot_colours = {
             slot: roles[table[slot]] for slot in slots_drawn(variant=emblem_output.variant)
         }
+        content = rendered[file.output]
+        if isinstance(content, bytes):
+            found = png_problems(
+                data=content, size_px=emblem_output.size_px or 0, slot_colours=slot_colours
+            )
+            problems += [f"{file.output}: {problem}" for problem in found]
+            continue
         allowed = forbidden_colours
         found: list[str] = []
         if emblem_output.bar_level is not None:
@@ -353,14 +406,12 @@ def _emblem_target_problems(
                     colour: role for colour, role in forbidden_colours.items() if colour != own
                 }
             found += bar_icon_problems(
-                text=rendered[file.output],
+                text=content,
                 point_colour=roles[table["point"]],
                 identity_colour=roles[table["capstone"]],
             )
         found = [
-            *svg_problems(
-                text=rendered[file.output], slot_colours=slot_colours, forbidden_colours=allowed
-            ),
+            *svg_problems(text=content, slot_colours=slot_colours, forbidden_colours=allowed),
             *found,
         ]
         problems += [f"{file.output}: {problem}" for problem in found]
@@ -415,9 +466,12 @@ def uses_lore_strings(*, target: Target) -> bool:
 
 
 def lore_problems(
-    *, targets: list[Target], rendered: dict[str, dict[Path, str]], terms: tuple[str, ...]
+    *, targets: list[Target], rendered: dict[str, dict[Path, str | bytes]], terms: tuple[str, ...]
 ) -> list[str]:
-    """Report a lore term in the path or the text of any shared (Arch and WSL) output."""
+    """Report a lore term in the path or the text of any shared (Arch and WSL) output.
+
+    An output in bytes is an image: only its path is scanned.
+    """
     pattern = lore_pattern(terms=terms)
     problems: list[str] = []
     for target in targets:
@@ -425,6 +479,8 @@ def lore_problems(
             continue
         for output, text in rendered[target.name].items():
             for where, subject in (("path", str(output)), ("text", text)):
+                if isinstance(subject, bytes):
+                    continue
                 found = sorted({match.group().upper() for match in pattern.finditer(subject)})
                 if found:
                     problems.append(
@@ -438,7 +494,7 @@ def placement_problems(
 ) -> list[str]:
     """Report an output with the emblem or a display string that could reach WSL.
 
-    What: the emblem, status icon, fastfetch and issue targets must exist. They, every
+    What: the emblem, status icon, lock image, fastfetch and issue targets must exist. They, every
     other generator target and every target whose template names a `lore_*` string must
     declare the `arch` environment and write only into a Stow package listed for Arch
     alone or under `system-arch/`.
@@ -481,7 +537,7 @@ def _raw_counterpart(*, file: TargetFile, target: Target) -> TargetFile | None:
     return None
 
 
-def _text_target_problems(*, target: Target, rendered: dict[Path, str]) -> list[str]:
+def _text_target_problems(*, target: Target, rendered: dict[Path, str | bytes]) -> list[str]:
     """Check the text files of the fastfetch and issue targets."""
     problems: list[str] = []
     for file in target.files:
@@ -511,7 +567,7 @@ def _text_target_problems(*, target: Target, rendered: dict[Path, str]) -> list[
 def check_outputs(
     *,
     targets: list[Target],
-    rendered: dict[str, dict[Path, str]],
+    rendered: dict[str, dict[Path, str | bytes]],
     roles: dict[str, HexColour],
     arch_packages: list[str],
     shared_packages: list[str],
@@ -519,8 +575,8 @@ def check_outputs(
 ) -> list[str]:
     """Check the render of the whole registry and return one message per problem.
 
-    What: logo and issue text (size, glyphs, placeholders, escaping), emblem SVGs
-    (XML, square, colours; the status icons' point and identity parts), the slot
+    What: logo and issue text (size, glyphs, placeholders, escaping), emblem images
+    (format, square, colours; the status icons' point and identity parts), the slot
     tables, the display strings themselves, lore in shared outputs, and the placement
     of the Arch-only targets. Each message starts with the file it is about.
     How: `rendered` maps a target name to its rendered files and must cover every
@@ -532,7 +588,7 @@ def check_outputs(
     forbidden_colours = {roles[role].lower(): role for role in FORBIDDEN_EMBLEM_ROLES}
     for target in targets:
         files = rendered[target.name]
-        if target.name in (FASTFETCH_TARGET, ISSUE_TARGET):
+        if target.name in (FASTFETCH_TARGET, ISSUE_TARGET, ISSUE_SPLIT_TARGET):
             problems += _text_target_problems(target=target, rendered=files)
         elif target.generator is not None:
             problems += _emblem_target_problems(

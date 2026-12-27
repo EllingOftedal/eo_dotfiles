@@ -11,7 +11,8 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from theme.__main__ import run_reload, run_render
+from theme.__main__ import notify_crash, run_reload, run_render
+from theme.lore import LoreError, load_lore
 from theme.reload import (
     CommandOutcome,
     ReloadStep,
@@ -286,9 +287,11 @@ class CommandTests(unittest.TestCase):
             self.assertIn("--urgency=normal", notification)
             self.assertIn("mako: failed", notification[-1])
             self.assertIn("limine: install by hand", notification[-1])
+            self.assertEqual(notification[-2], load_lore().render_ok.summary)
+            self.assertNotIn(load_lore().render_ok.body, notification[-1])
             # Generate-only targets changed too, but nothing about them needs doing.
             self.assertNotIn("emblem", notification[-1])
-            self.assertNotIn("issue", notification[-1])
+            self.assertNotIn("issue-split", notification[-1])
 
     def test_quiet_success_toast_replaces_the_previous_one(self) -> None:
         """The success toast is low urgency and carries the replace hint."""
@@ -299,7 +302,72 @@ class CommandTests(unittest.TestCase):
             (notification,) = runner.commands
             self.assertIn("--urgency=low", notification)
             self.assertTrue(any("x-canonical-private-synchronous" in part for part in notification))
-            self.assertEqual(notification[-2:], ["Theme: no change", ""])
+            notice = load_lore().render_unchanged
+            self.assertIn(f"--app-name={notice.sender}", notification)
+            self.assertEqual(notification[-2:], [notice.summary, ""])
+
+    def test_a_clean_delivery_shows_the_notice_body(self) -> None:
+        """Apps that are not running are no news; the notice's own body is shown."""
+        with tempfile.TemporaryDirectory() as scratch:
+            output_root = Path(scratch)
+            self.render(output_root=output_root, runner=RecordingRunner())
+            mako_output = next(t.files[0].output for t in load_targets() if t.name == "mako")
+            tmux_output = next(t.files[0].output for t in load_targets() if t.name == "tmux")
+            for output in (mako_output, tmux_output):
+                (output_root / output).write_text("edited", encoding="utf-8")
+            absent = CommandOutcome(exit_code=1, stderr="no server running on /tmp/x")
+            runner = RecordingRunner(outcomes={"tmux": absent})
+            self.assertEqual(self.render(output_root=output_root, runner=runner, notify=True), 0)
+            notice = load_lore().render_ok
+            self.assertIn(f"--app-name={notice.sender}", runner.commands[-1])
+            self.assertIn("--urgency=low", runner.commands[-1])
+            self.assertEqual(runner.commands[-1][-2:], [notice.summary, notice.body])
+
+    def test_a_blocked_render_sends_the_first_real_error(self) -> None:
+        """An output problem: critical, never expires, the problem itself as the body."""
+        runner = RecordingRunner()
+        with (
+            tempfile.TemporaryDirectory() as scratch,
+            unittest.mock.patch("theme.__main__.check_outputs", return_value=["a: b", "c: d"]),
+        ):
+            self.assertEqual(self.render(output_root=Path(scratch), runner=runner, notify=True), 1)
+        (notification,) = runner.commands
+        notice = load_lore().render_fail
+        self.assertIn(f"--app-name={notice.sender}", notification)
+        self.assertIn("--urgency=critical", notification)
+        self.assertIn("--expire-time=0", notification)
+        self.assertEqual(notification[-2:], [notice.summary, "a: b"])
+
+    def test_a_crash_is_reported_even_without_display_strings(self) -> None:
+        """A render crash uses the notice; `reload` and a broken string file stay technical."""
+        notice = load_lore().render_fail
+        broken = unittest.mock.patch("theme.__main__.load_lore", side_effect=LoreError("bad"))
+        for command, context, app_name, summary in (
+            ("render", contextlib.nullcontext(), notice.sender, notice.summary),
+            ("render", broken, "theme", "Theme: command crashed"),
+            ("reload", contextlib.nullcontext(), "theme", "Theme: command crashed"),
+        ):
+            runner = RecordingRunner()
+            with self.subTest(command=command, app_name=app_name), context:
+                notify_crash(command=command, error=ValueError("boom"), runner=runner)
+                self.assertIn(f"--app-name={app_name}", runner.commands[0])
+                self.assertEqual(runner.commands[0][-2:], [summary, "ValueError: boom"])
+
+    def test_the_reload_toast_stays_technical(self) -> None:
+        """`reload --notify` keeps its app name and still names an app that is not running."""
+        runner = RecordingRunner(outcomes={"pkill": CommandOutcome(exit_code=1)})
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_reload(
+                target_name="waybar",
+                dry_run=False,
+                notify=True,
+                runner=runner,
+                socket_finder=no_sockets,
+            )
+        self.assertIn("--app-name=theme", runner.commands[-1])
+        self.assertEqual(
+            runner.commands[-1][-2:], ["Theme: 0 reloaded", "waybar: not running (pkill)"]
+        )
 
     def test_notification_failure_is_ignored(self) -> None:
         """A machine without notify-send still renders."""
@@ -307,7 +375,7 @@ class CommandTests(unittest.TestCase):
             outcomes={"notify-send": CommandOutcome(exit_code=None, problem="missing")}
         )
         send_notification(
-            summary="s", body="b", urgency="low", expire_milliseconds=1, runner=runner
+            app_name="a", summary="s", body="b", urgency="low", expire_milliseconds=1, runner=runner
         )
         self.assertEqual(runner.programs(), ["notify-send"])
 

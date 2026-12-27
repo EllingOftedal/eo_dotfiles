@@ -3,8 +3,10 @@
 #   files = [{ ... }, ...]        several rendered files; each has template and output, and
 #                                 optionally header = false (the file carries no
 #                                 "generated" header because the program that reads it
-#                                 would display it) and double_backslashes = true (every
-#                                 backslash is written twice, as agetty needs)
+#                                 would display it), double_backslashes = true (every
+#                                 backslash is written twice, as getty programs need) and
+#                                 centre_for_greeter = true (indented to the middle of
+#                                 tuigreet's prompt box)
 #   generator + output_directory  files produced by code (theme/outputs.py); the
 #                                 generator fixes the file names
 #
@@ -44,6 +46,12 @@ generate_only = true
 [emblem-bar]
 generator = "emblem-bar"
 output_directory = "waybar/.config/waybar/status"
+environment = "arch"
+
+# The whole emblem as a PNG for the lock screen: hyprlock loads no SVG.
+[emblem-lock]
+generator = "emblem-lock"
+output_directory = "hyprlock/.config/hypr"
 environment = "arch"
 
 [fastfetch]
@@ -88,6 +96,12 @@ environment = "shared"
 template = "fzf-theme.zsh"
 output = "fzf/.config/fzf/theme.zsh"
 environment = "shared"
+
+# Read when the screen is locked, so no reload.
+[hyprlock]
+template = "hyprlock.conf"
+output = "hyprlock/.config/hypr/hyprlock.conf"
+environment = "arch"
 
 [mako]
 template = "mako-config"
@@ -145,12 +159,19 @@ template = "gtk4.css"
 output = "gtk/.config/gtk-4.0/gtk.css"
 environment = "arch"
 
+# The -agetty file becomes /etc/issue, for tuigreet and agetty alike.
 [issue]
+environment = "arch"
+manual_install = "see system-arch/INSTALL.md"
+files = [
+    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole.txt", header = false, centre_for_greeter = true },
+    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole-agetty.txt", header = false, centre_for_greeter = true, double_backslashes = true },
+]
+
+[issue-split]
 environment = "arch"
 generate_only = true
 files = [
-    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole.txt", header = false },
-    { template = "issue-compact-whole.txt", output = "system-arch/issue/issue-compact-whole-agetty.txt", header = false, double_backslashes = true },
     { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split.txt", header = false },
     { template = "issue-compact-split.txt", output = "system-arch/issue/issue-compact-split-agetty.txt", header = false, double_backslashes = true },
 ]

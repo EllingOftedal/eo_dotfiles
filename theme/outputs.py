@@ -1,4 +1,4 @@
-"""Generated outputs that are not plain templates: the emblem SVGs and their colour slots.
+"""Generated outputs that are not plain templates: the emblem images and their colour slots.
 
 The geometry lives in `theme.emblem` and takes resolved colours. Which role colours
 which part is decided here, in one slot -> role table per colouring, and the fastfetch
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from theme.colour import HexColour
-from theme.emblem import Form, Geometry, PartColours, Variant, emblem_svg
+from theme.emblem import Form, Geometry, PartColours, Variant, emblem_png, emblem_svg
 
 type Colouring = Literal["default", "two-tone"]
 
@@ -54,10 +54,11 @@ SLOT_CONTEXT_PREFIX = "slot_"
 
 @dataclass(frozen=True, kw_only=True)
 class EmblemOutput:
-    """One emblem SVG: its file name and what it shows.
+    """One emblem image: its file name and what it shows.
 
     What: variant, form and colouring, plus a pixel size for the fitted outputs.
-    How: without `size_px` the SVG is a resolution-free master.
+    How: a file name ending in `.png` makes a PNG, which needs `size_px`; anything else
+    is an SVG, and without `size_px` a resolution-free master.
     Why: the list of outputs is data, so the registry, the renderer and the checks all
     read the same entries.
     """
@@ -108,6 +109,15 @@ BAR_OUTPUTS: tuple[EmblemOutput, ...] = tuple(
 )
 
 
+# The lock screen's emblem. hyprlock loads no SVG, and the size leaves room for scaling.
+LOCK_SIZE_PX = 512
+LOCK_OUTPUTS: tuple[EmblemOutput, ...] = (
+    EmblemOutput(
+        file_name="emblem-whole.png", variant="whole", form="engraved", size_px=LOCK_SIZE_PX
+    ),
+)
+
+
 def slot_table(*, output: EmblemOutput) -> dict[str, str]:
     """Return the slot -> role table of one output: its level's for a status icon."""
     if output.bar_level is not None:
@@ -146,17 +156,30 @@ def resolve_part_colours(*, table: dict[str, str], colours: dict[str, str]) -> P
     )
 
 
-def render_emblem(*, output: EmblemOutput, colours: dict[str, str], header: str) -> str:
-    """Render one emblem SVG with its generated-file header as an XML comment.
+def render_emblem(*, output: EmblemOutput, colours: dict[str, str], header: str) -> str | bytes:
+    """Render one emblem image with its generated-file header.
 
-    What: the comment line, then the one-line SVG document, then a final newline.
+    What: for an SVG an XML comment line, the one-line document and a final newline; for
+    a PNG the file's bytes, with the header as a text comment inside.
     How: `colours` maps role names to `#rrggbb`; the background stays transparent.
     Why: the header marks the file as generated, as in every other rendered file.
     """
+    part_colours = resolve_part_colours(table=slot_table(output=output), colours=colours)
+    if output.file_name.endswith(".png"):
+        if output.size_px is None:
+            raise ValueError(f"{output.file_name}: a PNG needs a pixel size")
+        return emblem_png(
+            variant=output.variant,
+            form=output.form,
+            colours=part_colours,
+            size_px=output.size_px,
+            geometry=output.geometry,
+            comment=header,
+        )
     svg = emblem_svg(
         variant=output.variant,
         form=output.form,
-        colours=resolve_part_colours(table=slot_table(output=output), colours=colours),
+        colours=part_colours,
         geometry=output.geometry,
         size_px=output.size_px,
     )

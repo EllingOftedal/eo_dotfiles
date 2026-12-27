@@ -589,7 +589,7 @@ Keybind (`Mod+Shift+T` is not bound in the current `config.kdl` **[V]**; `spawn-
 Mod+Shift+T hotkey-overlay-title="Theme: render + reload" { spawn-sh "cd ~/dotfiles && python3 -B -m theme render --reload --notify"; }
 ```
 
-With `--notify`, a validation failure renders nothing and sends a critical notification with the first finding; otherwise one toast reports how many files were rendered and reloaded, and lists each reload that did not happen and each changed file that needs a manual install. Toasts replace one another.
+With `--notify`, a validation failure or a crash renders nothing and sends a critical notification with the first real error; otherwise one toast says whether anything changed, and lists each failed reload and each changed file that needs a manual install. App name, summary and the body of a clean delivery come from `lore.toml` (section 9, Display strings). `reload --notify` keeps the technical toast, which also names apps that are not running. Toasts replace one another.
 
 Each reload ends as one of four states: `reloaded`, `not running` (the app is not open: normal, not an error), `skipped` (the program is not installed, or a Neovim instance has no `:ThemeReload`) or `failed` (exit code 1). Every command has a 10 s limit.
 
@@ -1444,3 +1444,14 @@ Probes (Architect, 2026-12-27): tuigreet 0.11.2 shows one `\` for `\\`, like age
 - Checks: every string is a lore term next to `LORE_TERMS`, without its closing full stop, so the string is found with and without it. Forbidden characters are one set for all sections. Placement covers any target whose template names a `lore_*` string, and every generator target, since a generator has no template to read.
 - tuigreet's text width is taken as 76 columns (box 80, less a border and one column of padding on each side) [U]: the padding default is in `--help`, the border is assumed.
 - No rendered output changes in this phase.
+
+#### Phase 2 notes (implementer)
+
+- **Notification.** `send_notification` takes `app_name`. `notify_render`, `notify_not_rendered` and `notify_crash` (render) read `lore.toml`; `notify_reload` and a crash of `reload` stay technical. Of the reload results only `failed` is reported after a render: `skipped` (program not installed, a Neovim without `:ThemeReload`) is left out together with `not running`. A crash loads the strings again, since loading them may be what failed.
+- **Limine.** `interface_branding` in the fragment; the key is in INSTALL.md part 3's list, so a reinstall replaces it.
+- **Greeter.** Registry option `centre_for_greeter`: the art is indented as one block, later lines each on their own, to 76 columns. The `issue` target is now the whole emblem alone and `manual_install`; the split files moved to the generate-only target `issue-split`. The issue row limit went from 6 to 8.
+- **Emblem PNG.** `emblem_png` samples 8 by 8 per pixel, with the outlines shared with `emblem_svg` (the SVG bytes did not change). Against resvg's picture of the same SVG at 512 px: mean difference 0.01 %, largest 5 % on an edge pixel, for whole and split, engraved and solid [V]. RGBA in stored deflate blocks, so 1 MB on disk. Outputs may now be `bytes`; `--dry-run` reports those in one line.
+- **Lock.** Target `hyprlock`, generator `emblem-lock`, package `hyprlock`. Layers: 0 background, 10 free for stage 2, 20 emblem, 25 panel in `bg` at 90 %, 30 text and input.
+- **`lock.sh`.** hyprlock 0.9.8 cannot daemonize or report the lock, so the script starts it detached and polls `LockedHint` (niri 26.04's binary holds `SetLockedHint` [V]). 40 polls of 100 ms, not 50: logind waits 5 s for a sleep delay by default, and the fallback needs part of that. Session: `XDG_SESSION_ID`, else the `Display` session of `loginctl show-user`. Tested with fake programs (`test_lock.py`): already running, locked, timeout, early exit, no session ID.
+
+[U], for the screen: every hyprlock option in the template (the sandbox cannot start it; names checked against the shipped example, the binary's strings and memory of the wiki); how the panel and sizes look; the real lock and suspend.

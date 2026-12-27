@@ -7,7 +7,13 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from theme.colour import HexColour, hex_to_rgb_bytes
-from theme.outputs import BAR_OUTPUTS, EMBLEM_OUTPUTS, EmblemOutput, render_emblem
+from theme.outputs import (
+    BAR_OUTPUTS,
+    EMBLEM_OUTPUTS,
+    LOCK_OUTPUTS,
+    EmblemOutput,
+    render_emblem,
+)
 
 FORMAT_SUFFIXES: tuple[str, ...] = ("_hex", "_rgb", "_sgr", "_red", "_green", "_blue")
 
@@ -15,6 +21,10 @@ THEME_DIRECTORY = Path(__file__).parent
 REPOSITORY_ROOT = THEME_DIRECTORY.parent
 DEFAULT_REGISTRY_PATH = THEME_DIRECTORY / "targets.toml"
 TEMPLATES_DIRECTORY = THEME_DIRECTORY / "templates"
+
+# tuigreet's text width: the prompt box (`--width`, default 80) less a border and a
+# column of container padding on each side.
+GREETER_COLUMNS = 80 - 2 * (1 + 1)
 
 type Environment = Literal["arch", "shared", "windows"]
 
@@ -28,9 +38,11 @@ GENERATED_HEADER = (
 # Unknown names are rejected when the registry loads.
 EMBLEM_GENERATOR = "emblem"
 BAR_GENERATOR = "emblem-bar"  # the Waybar status icons
+LOCK_GENERATOR = "emblem-lock"  # the lock screen's PNG
 GENERATOR_OUTPUTS: dict[str, tuple[EmblemOutput, ...]] = {
     EMBLEM_GENERATOR: EMBLEM_OUTPUTS,
     BAR_GENERATOR: BAR_OUTPUTS,
+    LOCK_GENERATOR: LOCK_OUTPUTS,
 }
 GENERATORS: frozenset[str] = frozenset(GENERATOR_OUTPUTS)
 
@@ -59,6 +71,7 @@ class FileEntry(TypedDict):
     output: str
     header: NotRequired[bool]
     double_backslashes: NotRequired[bool]
+    centre_for_greeter: NotRequired[bool]
 
 
 class TargetEntry(TypedDict):
@@ -88,7 +101,8 @@ class TargetFile:
     What: the template it comes from (none for a generated file) and where it goes,
     relative to the output root.
     How: `header` says whether the file carries the generated-file header;
-    `double_backslashes` writes every backslash of the rendered text twice.
+    `double_backslashes` writes every backslash of the rendered text twice;
+    `centre_for_greeter` indents the text to the middle of tuigreet's prompt box.
     Why: some files are shown verbatim by the program that reads them (a logo, an issue
     file), so they cannot hold a comment, and agetty needs its backslashes escaped.
     """
@@ -97,6 +111,7 @@ class TargetFile:
     output: Path
     header: bool
     double_backslashes: bool
+    centre_for_greeter: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -174,6 +189,7 @@ def _target_files(*, name: str, entry: TargetEntry) -> tuple[TargetFile, ...]:
                 output=Path(file_entry["output"]),
                 header=file_entry.get("header", True),
                 double_backslashes=file_entry.get("double_backslashes", False),
+                centre_for_greeter=file_entry.get("centre_for_greeter", False),
             )
             for file_entry in entry["files"]
         ]
@@ -263,10 +279,29 @@ def build_context(
     return context
 
 
-def render_target(*, target: Target, context: dict[str, str]) -> dict[Path, str]:
+def centre_text(*, text: str, columns: int) -> str:
+    """Indent an issue text to the middle of a box: the art as a block, then line by line.
+
+    What: the rows up to the first blank line share one indent, so the art keeps its
+    shape; every later line gets its own. No row gains trailing spaces.
+    How: an odd remainder goes to the right.
+    Why: tuigreet's own centring treats every row alone, which makes the triangle lean.
+    """
+    rows = text.removesuffix("\n").split("\n")
+    art_end = rows.index("") if "" in rows else len(rows)
+    art_width = max((len(row) for row in rows[:art_end]), default=0)
+    centred: list[str] = []
+    for number, row in enumerate(rows):
+        width = art_width if number < art_end else len(row)
+        centred.append(" " * max(0, (columns - width) // 2) + row if row else row)
+    return "\n".join(centred) + "\n"
+
+
+def render_target(*, target: Target, context: dict[str, str]) -> dict[Path, str | bytes]:
     """Render every file of one target; an unknown placeholder raises `KeyError`.
 
-    What: returns the rendered text per output path, in the target's file order.
+    What: returns the rendered text per output path, in the target's file order; an
+    image that is not text comes as bytes.
     How: a template is substituted from the context and, if the file asks for it, has
     its backslashes doubled; a generator target is handed the context as its role ->
     colour mapping and the header line with the theme name filled in.
@@ -279,11 +314,13 @@ def render_target(*, target: Target, context: dict[str, str]) -> dict[Path, str]
             file.output: render_emblem(output=emblem_output, colours=context, header=header)
             for file, emblem_output in zip(target.files, outputs, strict=True)
         }
-    rendered: dict[Path, str] = {}
+    rendered: dict[Path, str | bytes] = {}
     for file in target.files:
         if file.template is None:
             raise ValueError(f"target {target.name}: {file.output} has no template")
         text = ThemeTemplate(file.template.read_text(encoding="utf-8")).substitute(context)
+        if file.centre_for_greeter:
+            text = centre_text(text=text, columns=GREETER_COLUMNS)
         if file.double_backslashes:
             text = text.replace("\\", "\\\\")
         rendered[file.output] = text

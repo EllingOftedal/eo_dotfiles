@@ -24,11 +24,12 @@ from theme.checks import (
     lore_terms,
     placeholder_problems,
     placement_problems,
+    png_problems,
     size_problems,
     slot_table_problems,
     svg_problems,
 )
-from theme.emblem import PartColours, emblem_svg
+from theme.emblem import PartColours, emblem_png, emblem_svg
 from theme.lore import load_lore
 from theme.outputs import SLOT_TABLES
 from theme.palette import load_palette
@@ -192,9 +193,11 @@ class IssueTests(unittest.TestCase):
         )
 
     def test_issue_size_limits_apply(self) -> None:
-        """At most 48 columns and three to six rows."""
-        self.assertEqual(ISSUE_LIMITS, COMPACT_LIMITS)
-        self.assertEqual(issue_problems(text="a\nb\n"), ["has 2 rows (between 3 and 6)"])
+        """At most 48 columns and three to eight rows: the art, a blank line, two lines."""
+        self.assertEqual(ISSUE_LIMITS.maximum_columns, COMPACT_LIMITS.maximum_columns)
+        self.assertEqual(issue_problems(text="a\nb\n"), ["has 2 rows (between 3 and 8)"])
+        self.assertEqual(issue_problems(text="a\n" * 8), [])
+        self.assertEqual(issue_problems(text="a\n" * 9), ["has 9 rows (between 3 and 8)"])
 
     def test_escaped_file_is_the_art_with_every_backslash_doubled(self) -> None:
         """The doubled art passes; its size is that of what agetty displays."""
@@ -386,6 +389,8 @@ class PlacementTests(unittest.TestCase):
             ),
             make_target(name="fastfetch", environment="arch", outputs=["fastfetch/.config/a"]),
             make_target(name="issue", environment="arch", outputs=["system-arch/issue/a.txt"]),
+            make_target(name="issue-split", environment="arch", outputs=["system-arch/issue/b"]),
+            make_target(name="emblem-lock", environment="arch", outputs=["system-arch/a.png"]),
         ]
 
     def test_correct_placement_passes(self) -> None:
@@ -395,7 +400,7 @@ class PlacementTests(unittest.TestCase):
     def test_shipped_registry_is_placed_correctly(self) -> None:
         """All Arch-only targets exist in the registry and declare arch."""
         by_name = {target.name: target for target in load_targets()}
-        for name in ("emblem", "emblem-bar", "fastfetch", "issue"):
+        for name in ("emblem", "emblem-bar", "emblem-lock", "fastfetch", "issue", "issue-split"):
             self.assertEqual(by_name[name].environment, "arch")
 
     def test_a_missing_target_is_reported(self) -> None:
@@ -407,7 +412,7 @@ class PlacementTests(unittest.TestCase):
 
     def test_a_shared_environment_or_package_is_reported(self) -> None:
         """Declared shared, written into a shared package, or into one both lists name."""
-        emblem, bar, _, issue = self.arch_only_targets()
+        emblem, bar, _, *others = self.arch_only_targets()
         for environment, output, expected in (
             (
                 "shared",
@@ -420,7 +425,9 @@ class PlacementTests(unittest.TestCase):
         ):
             with self.subTest(environment=environment, output=output):
                 fastfetch = make_target(name="fastfetch", environment=environment, outputs=[output])
-                self.assertEqual(self.problems(targets=[emblem, bar, fastfetch, issue]), [expected])
+                self.assertEqual(
+                    self.problems(targets=[emblem, bar, fastfetch, *others]), [expected]
+                )
 
     def test_a_template_naming_a_display_string_is_covered(self) -> None:
         """Any target may use the strings; the template decides, not a list of names."""
@@ -467,7 +474,7 @@ class RenderEditMixin:
             targets=targets,
             rendered=rendered,
             roles=palette.roles,
-            arch_packages=["fastfetch", "waybar"],
+            arch_packages=["fastfetch", "waybar", "hyprlock"],
             shared_packages=[],
             lore=load_lore(),
         )
@@ -516,6 +523,41 @@ class CheckOutputsTests(RenderEditMixin, unittest.TestCase):
                 "system-arch/emblem/emblem-split-solid-two-tone.svg: "
                 f"draws nothing in the base slot's colour {palette.roles['fg']}"
             ],
+        )
+
+
+class PngTests(unittest.TestCase):
+    """The lock screen's PNG: size, transparency and colours."""
+
+    COLOURS = PartColours(**SLOT_COLOURS)
+
+    def problems(self, *, data: bytes, slots: tuple[str, ...] = ("base",)) -> list[str]:
+        """Check a PNG as a 32 px image that draws the given slots."""
+        return png_problems(
+            data=data, size_px=32, slot_colours={slot: SLOT_COLOURS[slot] for slot in slots}
+        )
+
+    def test_the_generator_passes_and_every_other_picture_is_reported(self) -> None:
+        """Wrong size, wrong colours, damaged data and a covered corner."""
+        whole = emblem_png(variant="whole", form="solid", colours=self.COLOURS, size_px=32)
+        split = emblem_png(variant="split", form="solid", colours=self.COLOURS, size_px=32)
+        self.assertEqual(self.problems(data=whole), [])
+        self.assertEqual(self.problems(data=split, slots=("capstone", "base", "point")), [])
+        self.assertEqual(
+            self.problems(data=split), ["draws #111111, #222222, #333333, not #222222"]
+        )
+        larger = emblem_png(variant="whole", form="solid", colours=self.COLOURS, size_px=48)
+        self.assertEqual(self.problems(data=larger), ["is not an 8-bit RGBA PNG of 32 x 32 pixels"])
+        self.assertIn("is not a readable PNG", self.problems(data=whole[:60])[0])
+
+    def test_images_are_scanned_by_path_only(self) -> None:
+        """Bytes hold no text to scan, but their file name still counts."""
+        target = make_target(name="fake", environment="shared", outputs=["zsh/a.png"])
+        self.assertEqual(
+            lore_problems(
+                targets=[target], rendered={"fake": {Path("zsh/a.png"): b"\x89"}}, terms=("a",)
+            ),
+            ["zsh/a.png: lore in the path of a shared output (A)"],
         )
 
 

@@ -22,6 +22,8 @@ NVIM_RELOAD_EXPRESSION = "execute('ThemeReload')"
 NVIM_STALE_SOCKET_MARKERS: tuple[str, ...] = ("E247", "connection refused")
 NVIM_NO_COMMAND_MARKER = "E492"
 
+# The app name of the technical notifications.
+TECHNICAL_APP_NAME = "theme"
 # Notifications carrying the same value of this hint replace one another.
 NOTIFICATION_REPLACE_HINT = "string:x-canonical-private-synchronous:theme-render"
 
@@ -223,6 +225,7 @@ def format_reload_result(*, result: ReloadResult) -> str:
 
 def send_notification(
     *,
+    app_name: str,
     summary: str,
     body: str,
     urgency: Urgency,
@@ -231,7 +234,8 @@ def send_notification(
 ) -> None:
     """Show a desktop notification that replaces the previous one from the theme command.
 
-    What: calls `notify-send`; a missing program or a failed call is ignored.
+    What: calls `notify-send` under the given app name; a missing program or a
+    failed call is ignored.
     How: every notification carries the same synchronous hint, so repeated key presses
     replace the toast instead of stacking.
     Why: the keybind runs without a terminal, so this is its only output.
@@ -239,7 +243,7 @@ def send_notification(
     runner(
         command=[
             "notify-send",
-            "--app-name=theme",
+            f"--app-name={app_name}",
             f"--urgency={urgency}",
             f"--expire-time={expire_milliseconds}",
             f"--hint={NOTIFICATION_REPLACE_HINT}",

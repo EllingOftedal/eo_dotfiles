@@ -14,10 +14,11 @@ from theme.derive import (
     derive_diagnostic_tints,
     derive_diff_tints,
 )
-from theme.lore import Lore, add_lore_strings, load_lore
+from theme.lore import Lore, LoreError, add_lore_strings, load_lore
 from theme.outputs import SLOT_TABLE_ROLES, add_slot_colours
 from theme.palette import Palette, load_palette
 from theme.reload import (
+    TECHNICAL_APP_NAME,
     ReloadResult,
     ReloadStep,
     Runner,
@@ -95,7 +96,7 @@ def report_validation(*, palette: Palette, show_all: bool) -> bool:
 
 def render_registry(
     *, palette: Palette, lore: Lore
-) -> tuple[list[Target], dict[str, dict[Path, str]]]:
+) -> tuple[list[Target], dict[str, dict[Path, str | bytes]]]:
     """Render every target of the registry in memory.
 
     What: returns the targets and, per target name, the rendered text of each file.
@@ -120,7 +121,7 @@ def find_output_problems(
     palette: Palette,
     lore: Lore,
     targets: list[Target],
-    rendered: dict[str, dict[Path, str]],
+    rendered: dict[str, dict[Path, str | bytes]],
 ) -> list[str]:
     """Run the output checks against the Stow package lists of this repository."""
     return check_outputs(
@@ -133,7 +134,9 @@ def find_output_problems(
     )
 
 
-def report_output_checks(*, problems: list[str], rendered: dict[str, dict[Path, str]]) -> None:
+def report_output_checks(
+    *, problems: list[str], rendered: dict[str, dict[Path, str | bytes]]
+) -> None:
     """Print one line per output problem, then the count of files checked."""
     for problem in problems:
         print(f"{'FAIL':<9}{problem}")
@@ -201,31 +204,104 @@ def report_reloads(*, results: list[ReloadResult]) -> None:
         print(format_reload_result(result=result))
 
 
-def notify_outcome(
-    *, headline: str, results: list[ReloadResult], manual_targets: list[str], runner: Runner
-) -> None:
-    """Send the toast for a finished render or reload.
+def notify_reload(*, results: list[ReloadResult], runner: Runner) -> None:
+    """Send the technical toast for a finished `reload`.
 
-    What: the headline, then one line per reload that did not happen and per changed
-    file that needs a manual install.
-    How: low urgency and a short lifetime when everything went through; normal urgency
-    and a longer one when a reload failed.
-    Why: the keybind's only output is this toast, so it has to say what needs attention
-    and nothing more.
+    What: how many apps were reloaded, then one line per reload that did not happen.
+    How: urgency and lifetime as in `notify_render`.
+    Why: `reload` was asked for by hand, so an app that is not running is an answer here.
     """
-    lines = [
-        f"{result.label}: {result.status} ({result.detail})"
-        for result in results
-        if result.status != "reloaded"
-    ]
+    reloaded = sum(result.status == "reloaded" for result in results)
+    _send_outcome(
+        app_name=TECHNICAL_APP_NAME,
+        summary=f"Theme: {reloaded} reloaded",
+        body="\n".join(
+            f"{result.label}: {result.status} ({result.detail})"
+            for result in results
+            if result.status != "reloaded"
+        ),
+        failed=any(result.status == "failed" for result in results),
+        runner=runner,
+    )
+
+
+def notify_render(
+    *,
+    lore: Lore,
+    changed: bool,
+    results: list[ReloadResult],
+    manual_targets: list[str],
+    runner: Runner,
+) -> None:
+    """Send the toast for a finished render.
+
+    What: the "unchanged" notice when no file changed; otherwise the "ok" notice, whose
+    own body gives way to one line per failed reload and per changed file that needs a
+    manual install.
+    How: an app that is not running or not installed is not reported, since it reads the
+    new file when it starts.
+    Why: the keybind's only output is this toast. The detail lines are what needs
+    attention, so no display string ever replaces them.
+    """
+    notice = lore.render_ok if changed else lore.render_unchanged
+    failures = [result for result in results if result.status == "failed"]
+    lines = [f"{result.label}: {result.status} ({result.detail})" for result in failures]
     lines += [f"{name}: install by hand" for name in manual_targets]
-    failed = any(result.status == "failed" for result in results)
+    _send_outcome(
+        app_name=notice.sender,
+        summary=notice.summary,
+        body="\n".join(lines) or notice.body or "",
+        failed=bool(failures),
+        runner=runner,
+    )
+
+
+def _send_outcome(*, app_name: str, summary: str, body: str, failed: bool, runner: Runner) -> None:
+    """Send a toast: low urgency and brief if all went through, else normal and longer."""
     urgency: Urgency = "normal" if failed else "low"
     send_notification(
-        summary=headline,
-        body="\n".join(lines),
+        app_name=app_name,
+        summary=summary,
+        body=body,
         urgency=urgency,
         expire_milliseconds=8000 if failed else 3000,
+        runner=runner,
+    )
+
+
+def notify_not_rendered(*, lore: Lore, problem: str, runner: Runner) -> None:
+    """Send the toast for a render that wrote nothing: the first real error, until dismissed."""
+    send_notification(
+        app_name=lore.render_fail.sender,
+        summary=lore.render_fail.summary,
+        body=problem,
+        urgency="critical",
+        expire_milliseconds=0,
+        runner=runner,
+    )
+
+
+def notify_crash(*, command: str, error: Exception, runner: Runner = run_command) -> None:
+    """Send the toast for a command that ended in an exception.
+
+    What: a crashed render uses the "not rendered" notice; a crashed `reload` stays
+    technical, and so does a render whose display strings cannot be loaded.
+    How: the strings are loaded again here, because loading them may be what failed.
+    Why: a broken `lore.toml` must still be reported, and cannot supply its own text.
+    """
+    problem = f"{type(error).__name__}: {error}"
+    if command == "render":
+        try:
+            notify_not_rendered(lore=load_lore(), problem=problem, runner=runner)
+            return
+        except LoreError, OSError:
+            pass
+    send_notification(
+        app_name=TECHNICAL_APP_NAME,
+        summary="Theme: command crashed",
+        body=problem,
+        urgency="critical",
+        expire_milliseconds=0,
         runner=runner,
     )
 
@@ -266,12 +342,8 @@ def run_render(
             first_failure = next(
                 result for result in validate_palette(palette=palette) if result.blocks_rendering
             )
-            send_notification(
-                summary="Theme: not rendered",
-                body=format_result(result=first_failure),
-                urgency="critical",
-                expire_milliseconds=0,
-                runner=runner,
+            notify_not_rendered(
+                lore=lore, problem=format_result(result=first_failure), runner=runner
             )
         return 1
     # Render everything before writing anything: a template error must not leave a
@@ -284,13 +356,7 @@ def run_render(
     if problems and not allow_failures:
         print("not rendering: fix the failed output checks or pass --allow-failures")
         if notify:
-            send_notification(
-                summary="Theme: not rendered",
-                body=problems[0],
-                urgency="critical",
-                expire_milliseconds=0,
-                runner=runner,
-            )
+            notify_not_rendered(lore=lore, problem=problems[0], runner=runner)
         return 1
     targets = select_targets(target_name=target_name, environment=environment, targets=all_targets)
     if not targets:
@@ -301,27 +367,30 @@ def run_render(
     changed_targets: list[Target] = []
     for target in targets:
         target_changed = False
-        for output, text in rendered[target.name].items():
+        for output, content in rendered[target.name].items():
             output_path = output_root / output
-            current = output_path.read_text(encoding="utf-8") if output_path.exists() else None
-            if text == current:
+            data = content if isinstance(content, bytes) else content.encode("utf-8")
+            current = output_path.read_bytes() if output_path.exists() else None
+            if data == current:
                 print(f"unchanged  {output}")
                 continue
             target_changed = True
             if check:
                 print(f"stale      {output}")
+            elif dry_run and isinstance(content, bytes):
+                print(f"differs    {output} (binary, {len(data)} bytes)")
             elif dry_run:
                 sys.stdout.writelines(
                     difflib.unified_diff(
-                        (current or "").splitlines(keepends=True),
-                        text.splitlines(keepends=True),
+                        (current or b"").decode("utf-8").splitlines(keepends=True),
+                        content.splitlines(keepends=True),
                         fromfile=str(output),
                         tofile=f"{output} (rendered)",
                     )
                 )
             else:
                 output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_path.write_text(text, encoding="utf-8", newline="\n")
+                output_path.write_bytes(data)
                 print(f"wrote      {output}")
         if target_changed:
             stale_targets.append(target.name)
@@ -344,14 +413,12 @@ def run_render(
     results = run_reloads(steps=steps, runner=runner, socket_finder=socket_finder)
     report_reloads(results=results)
     if notify:
-        headline = (
-            f"Theme: {len(changed_targets)} rendered" if changed_targets else "Theme: no change"
-        )
-        if reload and changed_targets:
-            reloaded = sum(result.status == "reloaded" for result in results)
-            headline += f", {reloaded} reloaded"
-        notify_outcome(
-            headline=headline, results=results, manual_targets=manual_targets, runner=runner
+        notify_render(
+            lore=lore,
+            changed=bool(changed_targets),
+            results=results,
+            manual_targets=manual_targets,
+            runner=runner,
         )
     return 1 if any(result.status == "failed" for result in results) else 0
 
@@ -388,13 +455,7 @@ def run_reload(
     results = run_reloads(steps=steps, runner=runner, socket_finder=socket_finder)
     report_reloads(results=results)
     if notify:
-        reloaded = sum(result.status == "reloaded" for result in results)
-        notify_outcome(
-            headline=f"Theme: {reloaded} reloaded",
-            results=results,
-            manual_targets=[],
-            runner=runner,
-        )
+        notify_reload(results=results, runner=runner)
     return 1 if any(result.status == "failed" for result in results) else 0
 
 
@@ -483,12 +544,7 @@ def main() -> int:
         # Under the keybind a traceback goes nowhere; say that something broke, then fail
         # as usual.
         if arguments.notify:
-            send_notification(
-                summary="Theme: command crashed",
-                body=f"{type(error).__name__}: {error}",
-                urgency="critical",
-                expire_milliseconds=0,
-            )
+            notify_crash(command=arguments.command, error=error)
         raise
 
 

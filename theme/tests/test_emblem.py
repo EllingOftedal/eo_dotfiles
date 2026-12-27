@@ -2,8 +2,10 @@
 
 import math
 import re
+import struct
 import unittest
 import xml.etree.ElementTree as ElementTree
+import zlib
 
 from theme.emblem import (
     HEIGHT,
@@ -13,8 +15,10 @@ from theme.emblem import (
     Layout,
     PartColours,
     compute_layout,
+    emblem_png,
     emblem_svg,
     form_for_size,
+    offset_outline,
 )
 
 COLOURS = PartColours(capstone="#111111", base="#222222", point="#333333")
@@ -183,3 +187,68 @@ class SvgTests(unittest.TestCase):
         master = ElementTree.fromstring(emblem_svg(variant="split", form="solid", colours=COLOURS))
         self.assertIsNone(master.get("width"))
         self.assertEqual(master.get("viewBox"), "0 0 1.1600 1.1600")
+
+
+class PngTests(unittest.TestCase):
+    """The PNG draws the SVG's shapes with exact, repeatable bytes."""
+
+    def image_stream(self, *, data: bytes) -> bytes:
+        """Return the zlib stream of a PNG without a comment: IDAT follows IHDR."""
+        (length,) = struct.unpack_from(">I", data, 33)
+        return data[41 : 41 + length]
+
+    def alphas(self, *, data: bytes, size_px: int) -> list[list[int]]:
+        """Return the alpha of every pixel, row by row."""
+        scanlines = zlib.decompress(self.image_stream(data=data))
+        stride = 4 * size_px + 1
+        return [
+            list(scanlines[start + 4 : start + stride : 4])
+            for start in range(0, len(scanlines), stride)
+        ]
+
+    def area(self, *, form: Form) -> float:
+        """Return the summed coverage of the whole emblem at 128 px, in pixels."""
+        data = emblem_png(variant="whole", form=form, colours=COLOURS, size_px=128)
+        return sum(map(sum, self.alphas(data=data, size_px=128))) / 255
+
+    def test_covered_area_matches_the_geometry(self) -> None:
+        """Solid: the triangle's area. Engraved: the area of its mitred stroke."""
+        layout = compute_layout(geometry=Geometry(), form="solid", size_px=128)
+        expected = (layout.bottom - layout.apex) ** 2 / SQRT3
+        self.assertAlmostEqual(self.area(form="solid"), expected, delta=0.002 * expected)
+
+        layout = compute_layout(geometry=Geometry(), form="engraved", size_px=128)
+        # Moving the sides by half a stroke changes the triangle's height by 3/2 strokes.
+        height, change = layout.bottom - layout.apex, 1.5 * layout.stroke
+        expected = ((height + change) ** 2 - (height - change) ** 2) / SQRT3
+        self.assertAlmostEqual(self.area(form="engraved"), expected, delta=0.005 * expected)
+
+    def test_the_picture_is_symmetric_and_anti_aliased(self) -> None:
+        """Rows mirror themselves within one sample per sample row; edges are partial."""
+        for variant in ("whole", "split"):
+            with self.subTest(variant=variant):
+                data = emblem_png(variant=variant, form="engraved", colours=COLOURS, size_px=64)
+                rows = self.alphas(data=data, size_px=64)
+                for row in rows:
+                    for left, right in zip(row, reversed(row), strict=True):
+                        self.assertLessEqual(abs(left - right), 32)
+                self.assertTrue(any(0 < alpha < 255 for row in rows for alpha in row))
+
+    def test_the_bytes_do_not_depend_on_a_compressor(self) -> None:
+        """The same bytes twice, and the image data sits in the file as it is."""
+        emblem_png.cache_clear()
+        first = emblem_png(variant="split", form="solid", colours=COLOURS, size_px=16)
+        emblem_png.cache_clear()
+        second = emblem_png(variant="split", form="solid", colours=COLOURS, size_px=16)
+        self.assertEqual(first, second)
+        stream = self.image_stream(data=first)
+        self.assertEqual(stream[7:-4], zlib.decompress(stream))
+
+    def test_offset_outline_moves_every_edge_by_the_distance(self) -> None:
+        """A clockwise square grows by one on each side, and shrinks with a negative one."""
+        square = ((0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0))
+        self.assertEqual(
+            offset_outline(points=square, distance=1),
+            ((-1.0, -1.0), (5.0, -1.0), (5.0, 5.0), (-1.0, 5.0)),
+        )
+        self.assertEqual(offset_outline(points=square, distance=-1)[0], (1.0, 1.0))

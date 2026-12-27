@@ -1,6 +1,6 @@
 """Parametric geometry for the theme emblem (whole and split variants).
 
-What: builds square SVG documents of the emblem in two variants ("whole": the
+What: builds square SVG documents and PNG images of the emblem in two variants ("whole": the
 complete triangle; "split": capstone, gap, base with a dish, and a point) and
 two forms ("engraved": uniform-stroke outlines; "solid": filled shapes).
 How: proportions are normalised to base width W = 1 with the apex at the top
@@ -10,11 +10,16 @@ horizontal edge land on whole pixels (or pixel centres for odd engraved
 strokes), the gap and dish keep whole-pixel heights at or above their
 minimums, every vertex stays on the triangle's side lines, and the point is a
 whole-pixel square centred on the axis.
+A PNG draws the same parts as the SVG: each outline is sampled on a finer grid and
+averaged down to pixels, and the file is written without compression.
 Why: one source of truth for every emblem output, shared by the text logos and
-the renderer's SVGs. Colours arrive resolved: nothing here knows the palette.
+the renderer's SVGs and PNGs. Colours arrive resolved: nothing here knows the palette.
 """
 
+import functools
 import math
+import struct
+import zlib
 from dataclasses import dataclass
 from typing import Literal
 
@@ -24,6 +29,11 @@ HEIGHT = SQRT3 / 2  # equilateral triangle: H = sqrt(3) / 2 * W
 type Variant = Literal["whole", "split"]
 type Form = Literal["engraved", "solid"]
 type PointShape = Literal["square", "round"]
+type Point = tuple[float, float]
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_SAMPLES = 8  # samples per pixel along each axis
+STORED_BLOCK_MAXIMUM = 65535  # largest uncompressed deflate block
 
 ENGRAVED_MIN_PX = 48  # engraved at this size and above, solid below
 
@@ -114,35 +124,12 @@ def emblem_svg(
     geometry = geometry or Geometry()
     layout = compute_layout(geometry=geometry, form=form, size_px=size_px)
 
-    def at(depth_y: float, side: int) -> str:
-        """A point on the left (-1) or right (+1) side line at absolute y."""
-        half = (depth_y - layout.apex) / SQRT3
-        return f"{layout.axis + side * half:.4f} {depth_y:.4f}"
-
-    def xy(x: float, y: float) -> str:
-        return f"{x:.4f} {y:.4f}"
-
-    apex = xy(layout.axis, layout.apex)
     parts: list[str] = []
-    if variant == "whole":
-        path = f"M{apex}L{at(layout.bottom, 1)}L{at(layout.bottom, -1)}Z"
-        parts.append(_shape(path=path, colour=colours.base, form=form, stroke=layout.stroke))
-    else:
-        top_y, dish_y = layout.base_top, layout.dish_bottom
-        dish_top = layout.dish_top_half
-        dish_bottom_half = dish_top - (dish_y - top_y) / SQRT3
-        capstone_path = f"M{apex}L{at(layout.capstone, 1)}L{at(layout.capstone, -1)}Z"
-        base_path = (
-            f"M{at(top_y, -1)}L{xy(layout.axis - dish_top, top_y)}"
-            f"L{xy(layout.axis - dish_bottom_half, dish_y)}"
-            f"L{xy(layout.axis + dish_bottom_half, dish_y)}"
-            f"L{xy(layout.axis + dish_top, top_y)}L{at(top_y, 1)}"
-            f"L{at(layout.bottom, 1)}L{at(layout.bottom, -1)}Z"
-        )
-        parts.append(
-            _shape(path=capstone_path, colour=colours.capstone, form=form, stroke=layout.stroke)
-        )
-        parts.append(_shape(path=base_path, colour=colours.base, form=form, stroke=layout.stroke))
+    for part, points in outlines(variant=variant, layout=layout).items():
+        path = "M" + "L".join(f"{x:.4f} {y:.4f}" for x, y in points) + "Z"
+        colour = colours.capstone if part == "capstone" else colours.base
+        parts.append(_shape(path=path, colour=colour, form=form, stroke=layout.stroke))
+    if variant == "split":
         size = layout.point_size
         if geometry.point_shape == "square":
             parts.append(
@@ -163,6 +150,181 @@ def emblem_svg(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side:.4f} {side:.4f}"'
         f"{dimensions}>{backdrop}{''.join(parts)}</svg>"
     )
+
+
+def outlines(*, variant: Variant, layout: Layout) -> dict[str, tuple[Point, ...]]:
+    """Return the closed outline of each part, clockwise on screen, by part name.
+
+    What: `base` alone for the whole variant; `capstone` and `base` for the split one.
+    The point is not an outline: it is `layout.point_*`.
+    How: every outer vertex sits on the triangle's side lines; the dish is a notch in
+    the base's top edge.
+    Why: the SVG and the PNG draw the same vertices.
+    """
+
+    def at(depth_y: float, side: int) -> Point:
+        """A point on the left (-1) or right (+1) side line at absolute y."""
+        return layout.axis + side * (depth_y - layout.apex) / SQRT3, depth_y
+
+    apex = (layout.axis, layout.apex)
+    if variant == "whole":
+        return {"base": (apex, at(layout.bottom, 1), at(layout.bottom, -1))}
+    top_y, dish_y = layout.base_top, layout.dish_bottom
+    dish_top = layout.dish_top_half
+    dish_bottom = dish_top - (dish_y - top_y) / SQRT3
+    return {
+        "capstone": (apex, at(layout.capstone, 1), at(layout.capstone, -1)),
+        "base": (
+            at(top_y, -1),
+            (layout.axis - dish_top, top_y),
+            (layout.axis - dish_bottom, dish_y),
+            (layout.axis + dish_bottom, dish_y),
+            (layout.axis + dish_top, top_y),
+            at(top_y, 1),
+            at(layout.bottom, 1),
+            at(layout.bottom, -1),
+        ),
+    }
+
+
+@functools.cache
+def emblem_png(
+    *,
+    variant: Variant,
+    form: Form,
+    colours: PartColours,
+    size_px: int,
+    geometry: Geometry | None = None,
+    comment: str = "",
+) -> bytes:
+    """Return a square RGBA PNG of the emblem on a transparent background.
+
+    What: the picture `emblem_svg` describes at the same size, plus an optional text
+    comment that no viewer draws.
+    How: each part's coverage is sampled on a grid `PNG_SAMPLES` times finer than the
+    pixels and becomes the alpha of the part's colour. The parts never overlap, so a
+    pixel belongs to the part that covers most of it. The image data is stored, not
+    compressed: compressed bytes may change with the zlib version.
+    Why: some programs load no SVG, and `render --check` compares bytes. Only the
+    square point is supported; no output uses the round one.
+    """
+    geometry = geometry or Geometry()
+    if geometry.point_shape != "square":
+        raise ValueError("a PNG emblem supports the square point only")
+    layout = compute_layout(geometry=geometry, form=form, size_px=size_px)
+    drawn: list[tuple[str, list[tuple[Point, ...]]]] = []
+    for part, points in outlines(variant=variant, layout=layout).items():
+        colour = colours.capstone if part == "capstone" else colours.base
+        rings = [points]
+        if form == "engraved":
+            half = layout.stroke / 2
+            rings = [offset_outline(points=points, distance=d) for d in (half, -half)]
+        drawn.append((colour, rings))
+    if variant == "split":
+        left, top, size = layout.point_left, layout.point_top, layout.point_size
+        corners = (
+            (left, top),
+            (left + size, top),
+            (left + size, top + size),
+            (left, top + size),
+        )
+        drawn.append((colours.point, [corners]))
+
+    full = PNG_SAMPLES**2
+    covered = [0] * (size_px * size_px)
+    pixels = bytearray(4 * size_px * size_px)
+    for colour, rings in drawn:
+        red_green_blue = bytes.fromhex(colour.removeprefix("#"))
+        for index, count in enumerate(_coverage(rings=rings, size_px=size_px)):
+            if count > covered[index]:
+                covered[index] = count
+                alpha = (count * 255 + full // 2) // full
+                pixels[4 * index : 4 * index + 4] = red_green_blue + bytes((alpha,))
+    stride = 4 * size_px
+    scanlines = b"".join(
+        b"\0" + pixels[start : start + stride] for start in range(0, len(pixels), stride)
+    )
+    text = b"Comment\0" + comment.encode("latin-1")
+    return b"".join(
+        (
+            PNG_SIGNATURE,
+            _chunk(kind=b"IHDR", data=struct.pack(">IIBBBBB", size_px, size_px, 8, 6, 0, 0, 0)),
+            _chunk(kind=b"tEXt", data=text) if comment else b"",
+            _chunk(kind=b"IDAT", data=_stored_zlib(data=scanlines)),
+            _chunk(kind=b"IEND", data=b""),
+        )
+    )
+
+
+def offset_outline(*, points: tuple[Point, ...], distance: float) -> tuple[Point, ...]:
+    """Move every edge of a clockwise outline outwards (inwards if negative), mitred.
+
+    Each new vertex is where the two moved edges meet: the old one plus the sum of the
+    edge normals, scaled so that it lies `distance` from both edges.
+    """
+    normals: list[Point] = []
+    for (x1, y1), (x2, y2) in zip(points, (*points[1:], points[0]), strict=True):
+        length = math.hypot(x2 - x1, y2 - y1)
+        normals.append(((y2 - y1) / length, (x1 - x2) / length))
+    moved: list[Point] = []
+    for (x, y), before, after in zip(points, (normals[-1], *normals[:-1]), normals, strict=True):
+        scale = distance / (1 + before[0] * after[0] + before[1] * after[1])
+        moved.append((x + scale * (before[0] + after[0]), y + scale * (before[1] + after[1])))
+    return tuple(moved)
+
+
+def _coverage(*, rings: list[tuple[Point, ...]], size_px: int) -> list[int]:
+    """Return per pixel how many of its samples lie inside the rings (even-odd rule).
+
+    What: 0 to `PNG_SAMPLES` squared, row by row.
+    How: on each sample row the ring edges are crossed from left to right; between an
+    odd and the next even crossing the samples are inside. A run of samples adds to its
+    first and last pixel, and a running sum fills the full pixels between them.
+    Why: testing every sample on its own would take seconds in Python.
+    """
+    counts: list[int] = []
+    last = size_px * PNG_SAMPLES
+    for pixel_row in range(size_px):
+        partial = [0] * (size_px + 1)
+        steps = [0] * (size_px + 1)
+        for sample_row in range(PNG_SAMPLES):
+            y = pixel_row + (sample_row + 0.5) / PNG_SAMPLES
+            crossings = sorted(
+                x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+                for ring in rings
+                for (x1, y1), (x2, y2) in zip(ring, (*ring[1:], ring[0]), strict=True)
+                if (y1 <= y) != (y2 <= y)
+            )
+            for left, right in zip(crossings[::2], crossings[1::2], strict=True):
+                # Sample i sits at (i + 0.5) / PNG_SAMPLES; the run is [start, stop).
+                start = min(last, max(0, math.ceil(left * PNG_SAMPLES - 0.5)))
+                stop = min(last, max(start, math.ceil(right * PNG_SAMPLES - 0.5)))
+                # Samples left of `stop` less samples left of `start`.
+                for edge, sign in ((start, -1), (stop, 1)):
+                    pixel, samples = divmod(edge, PNG_SAMPLES)
+                    partial[pixel] += sign * samples
+                    steps[0] += sign * PNG_SAMPLES
+                    steps[pixel] -= sign * PNG_SAMPLES
+        full = 0
+        for pixel in range(size_px):
+            full += steps[pixel]
+            counts.append(full + partial[pixel])
+    return counts
+
+
+def _stored_zlib(*, data: bytes) -> bytes:
+    """Wrap data in a zlib stream of uncompressed blocks."""
+    stream = bytearray(b"\x78\x01")
+    for start in range(0, len(data), STORED_BLOCK_MAXIMUM):
+        block = data[start : start + STORED_BLOCK_MAXIMUM]
+        final = start + STORED_BLOCK_MAXIMUM >= len(data)
+        stream += struct.pack("<BHH", final, len(block), len(block) ^ 0xFFFF) + block
+    return bytes(stream) + struct.pack(">I", zlib.adler32(data))
+
+
+def _chunk(*, kind: bytes, data: bytes) -> bytes:
+    """Return one PNG chunk: length, kind, data and checksum."""
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
 def compute_layout(*, geometry: Geometry, form: Form, size_px: int | None) -> Layout:

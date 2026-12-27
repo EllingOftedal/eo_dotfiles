@@ -33,8 +33,12 @@ fastfetch (Arch only) shows the logo once per graphical session, in the first te
 with `stow -v fastfetch`. `FASTFETCH_GREETING` chooses when: `session` (default), `window`
 (every new terminal that is not nested in tmux, Neovim or another shell; tabs and splits
 count as new terminals) or `off`. Set it in niri's `environment` block, or change the
-default in `env.zsh`. Preview any time with `fastfetch`. The emblem SVGs and issue
-files in `system-arch/` are generated only; see `system-arch/INSTALL.md`.
+default in `env.zsh`. Preview any time with `fastfetch`. The emblem SVGs in
+`system-arch/` are generated only; the issue file is installed by hand for the greeter. See
+`system-arch/INSTALL.md`.
+
+The lock screen (Arch only) is hyprlock, always started through `~/.config/hypr/lock.sh`,
+which returns once the session is locked and falls back to swaylock. Both must be installed.
 
 Waybar's status emblem (Arch only) shows in its point how much the system needs
 attention: critical (`error`: failed unit, reboot needed, booted from a snapshot, root

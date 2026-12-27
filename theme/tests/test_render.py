@@ -14,16 +14,29 @@ from theme.derive import (
     derive_diagnostic_tints,
     derive_diff_tints,
 )
+from theme.lore import add_lore_strings, load_lore
 from theme.outputs import EMBLEM_OUTPUTS, SLOT_ROLES, add_slot_colours
-from theme.palette import load_palette
+from theme.palette import Palette, load_palette
 from theme.render import (
     DEFAULT_REGISTRY_PATH,
     REPOSITORY_ROOT,
     ThemeTemplate,
     build_context,
+    centre_text,
     load_targets,
     render_target,
 )
+
+
+def shipped_context(*, palette: Palette) -> dict[str, str]:
+    """Return the context of the shipped palette and display strings."""
+    context = build_context(
+        theme_name=palette.name,
+        colours=derive_colours(palette=palette),
+        font_family=palette.typography.family,
+        font_size=palette.typography.size,
+    )
+    return add_lore_strings(context=context, lore=load_lore())
 
 
 class DerivationTests(unittest.TestCase):
@@ -177,24 +190,20 @@ class RegistryTests(unittest.TestCase):
     def test_every_template_exists_and_renders(self) -> None:
         """Each file renders with no unknown placeholder and has a header only if declared."""
         palette = load_palette()
-        context = build_context(
-            theme_name=palette.name,
-            colours=derive_colours(palette=palette),
-            font_family=palette.typography.family,
-            font_size=palette.typography.size,
-        )
+        context = shipped_context(palette=palette)
         for target in load_targets():
             rendered = render_target(target=target, context=context)
             self.assertEqual(list(rendered), [file.output for file in target.files])
             for file in target.files:
                 with self.subTest(target=target.name, output=file.output):
-                    text = rendered[file.output]
+                    content = rendered[file.output]
+                    text = content.decode("latin-1") if isinstance(content, bytes) else content
                     self.assertNotIn("@@", text)
                     if file.header:
                         self.assertIn(f"Generated from theme/palette.toml ({palette.name})", text)
                         continue
                     self.assertNotIn("Generated", text)
-                    if not file.double_backslashes:
+                    if not file.double_backslashes and not file.centre_for_greeter:
                         self.assertEqual(text.encode(), file.template.read_bytes())
 
     def test_generator_files_are_known_without_rendering(self) -> None:
@@ -230,12 +239,7 @@ class RegistryTests(unittest.TestCase):
         )
         self.assertEqual(bar.environment, "arch")
         palette = load_palette()
-        context = build_context(
-            theme_name=palette.name,
-            colours=derive_colours(palette=palette),
-            font_family=palette.typography.family,
-            font_size=palette.typography.size,
-        )
+        context = shipped_context(palette=palette)
         for output, text in render_target(target=bar, context=context).items():
             with self.subTest(output=output):
                 self.assertIn('viewBox="0 0 24.0000 24.0000" width="24" height="24"', text)
@@ -244,21 +248,35 @@ class RegistryTests(unittest.TestCase):
     def test_escaped_files_double_every_backslash(self) -> None:
         """A `double_backslashes` file is its raw sibling with each backslash written twice."""
         palette = load_palette()
-        context = build_context(
-            theme_name=palette.name,
-            colours=derive_colours(palette=palette),
-            font_family=palette.typography.family,
-            font_size=palette.typography.size,
-        )
-        (issue,) = [target for target in load_targets() if target.name == "issue"]
-        rendered = render_target(target=issue, context=context)
-        escaped_files = [file for file in issue.files if file.double_backslashes]
-        self.assertEqual(len(escaped_files), 2)
-        for file in escaped_files:
+        context = shipped_context(palette=palette)
+        issues = [target for target in load_targets() if target.name.startswith("issue")]
+        self.assertEqual(len(issues), 2)
+        for issue in issues:
+            rendered = render_target(target=issue, context=context)
+            (file,) = [file for file in issue.files if file.double_backslashes]
+            (raw_file,) = [file for file in issue.files if not file.double_backslashes]
             with self.subTest(output=file.output):
-                raw = file.template.read_text(encoding="utf-8")
+                raw = rendered[raw_file.output]
                 self.assertIn("\\", raw)
                 self.assertEqual(rendered[file.output], raw.replace("\\", "\\" * 2))
+
+    def test_the_greeter_text_is_centred_with_the_art_as_one_block(self) -> None:
+        """The art keeps its shape, later rows get their own indent, none a trailing space."""
+        self.assertEqual(
+            centre_text(text=" /\\\n/__\\\n\nab\nabcdef\n", columns=10),
+            "    /\\\n   /__\\\n\n    ab\n  abcdef\n",
+        )
+        (issue,) = [target for target in load_targets() if target.name == "issue"]
+        text = render_target(target=issue, context=shipped_context(palette=load_palette()))[
+            issue.files[0].output
+        ]
+        greeter = load_lore().greeter
+        art, lines = text.split("\n\n")
+        self.assertEqual([line.strip() for line in lines.splitlines()], [*vars(greeter).values()])
+        rows = art.splitlines()
+        # Every art row is symmetric about the same axis: the middle of the 76 columns.
+        for row in rows:
+            self.assertEqual(len(row) + len(row) - len(row.lstrip()), 76)
 
     def test_generate_only_targets_are_listed_as_such_and_never_manual(self) -> None:
         """`list` shows the state; the render prints no manual line for them."""
@@ -266,7 +284,7 @@ class RegistryTests(unittest.TestCase):
         with contextlib.redirect_stdout(listing):
             self.assertEqual(run_list(), 0)
         generate_only = [target for target in load_targets() if target.generate_only]
-        self.assertEqual({target.name for target in generate_only}, {"emblem", "issue"})
+        self.assertEqual({target.name for target in generate_only}, {"emblem", "issue-split"})
         for target in generate_only:
             lines = [
                 line
@@ -372,6 +390,20 @@ class RenderCommandTests(unittest.TestCase):
                 edited.read_text(encoding="utf-8") + "# hand edit\n", encoding="utf-8"
             )
             self.assertEqual(self.render(output_root=output_root, check=True), 1)
+
+    def test_dry_run_reports_a_changed_image_in_one_line(self) -> None:
+        """Bytes have no text diff."""
+        report = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(report):
+            run_render(
+                target_name="emblem-lock",
+                environment=None,
+                output_root=Path(directory),
+                dry_run=True,
+                check=False,
+                allow_failures=False,
+            )
+        self.assertIn("emblem-whole.png (binary, ", report.getvalue())
 
     def test_committed_outputs_are_up_to_date(self) -> None:
         """The outputs in the repository match what the palette renders."""

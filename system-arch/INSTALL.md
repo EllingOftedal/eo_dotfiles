@@ -1,11 +1,12 @@
 # Installing the system fragments (Arch)
 
-The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped. `emblem/` and `issue/` are the exception: they are generated only and have no install step yet (see the section near the end).
+The files in this directory are rendered from `theme/palette.toml` but are not a Stow package. Their real homes are root-owned (`/etc`, `/boot`), so they are installed by hand. Do the parts in this order. Each part can be skipped. `emblem/` and the split files in `issue/` are the exception: they are generated only (see the section near the end).
 
 | File | Goes into | Covered by Snapper |
 |---|---|---|
 | `greetd/tuigreet-theme.txt` | `/etc/greetd/config.toml` | yes |
 | `greetd/vt-palette.txt` | the kernel command line | depends on where it is defined |
+| `issue/issue-compact-whole-agetty.txt` | `/etc/issue` | yes |
 | `limine/theme.conf` | `/boot/limine.conf` | **no**: `/boot` is the FAT32 ESP |
 
 Every command assumes the repository is at `~/dotfiles`. Lines in the rendered files that start with `#` are comments; the payload of the two `greetd/` files is their last line.
@@ -55,8 +56,10 @@ There is no `frontier` here: design rule 5 keeps it out of the 16 slots.
    Put the theme in front as an environment variable, with the printed string in single quotes. Do not use `--theme`:
 
    ```toml
-   command = "env TUIGREET_THEME='<string from step 2>' tuigreet --time --remember --remember-session --cmd niri-session"
+   command = "env TUIGREET_THEME='<string from step 2>' tuigreet --time --remember --remember-session --cmd niri-session --issue --greet-align left"
    ```
+
+   `--issue --greet-align left` shows `/etc/issue` above the prompt. Do part 4 before the next login, or it shows the stock file. Leave both options out if you skip part 4.
 
 4. It takes effect at the next greeter start: log out, or `sudo systemctl restart greetd` (this ends the running session).
 
@@ -124,7 +127,7 @@ A wrong value is expected to cost colours, not the boot, since unknown or malfor
 
 ## Part 3: Limine
 
-`limine/theme.conf` is a fragment of global options: the terminal palette, foreground and background, and the colours of the branding and help lines. Limine has no include mechanism, so the lines are copied into `/boot/limine.conf`.
+`limine/theme.conf` is a fragment of global options: the terminal palette, foreground and background, the branding line above the menu (`interface_branding`, from `theme/lore.toml`), and the colours of the branding and help lines. It holds no menu entry: the entry name `/+Arch Linux` is how limine-snapper-sync finds the system (`TARGET_OS_NAME`), so entry names and comments stay as they are. Limine has no include mechanism, so the lines are copied into `/boot/limine.conf`.
 
 `interface_help_colour_bright` (the countdown digit) is set to `fg` so that Limine does not derive an off-palette colour for it.
 
@@ -142,7 +145,7 @@ If Secure Boot is **enabled** and a config checksum is enrolled in the Limine EF
 
 ```bash
 findmnt /boot
-sudo grep -n -i -E "^[[:space:]]*(term_|interface_.*colou?r)" /boot/limine.conf
+sudo grep -n -i -E "^[[:space:]]*(term_|interface_branding|interface_.*colou?r)" /boot/limine.conf
 ```
 
 Write down the device from `findmnt` (for example `/dev/nvme0n1p1`); the live-USB recovery needs it. If the `grep` prints lines, those settings exist already and step 3 replaces them.
@@ -166,7 +169,7 @@ sudo bash -c '
   set -e
   source /usr/lib/limine/limine-mutex
   mutex_lock "theme-install"
-  keys="^[[:space:]]*(term_palette|term_palette_bright|term_background|term_foreground|term_background_bright|term_foreground_bright|interface_branding_colou?r|interface_help_colou?r|interface_help_colou?r_bright)[[:space:]]*:"
+  keys="^[[:space:]]*(term_palette|term_palette_bright|term_background|term_foreground|term_background_bright|term_foreground_bright|interface_branding|interface_branding_colou?r|interface_help_colou?r|interface_help_colou?r_bright)[[:space:]]*:"
   cp /boot/limine.conf /boot/limine.conf.bak
   { grep -v "^#" "$1"; grep -v -i -E "$keys" /boot/limine.conf; } > /boot/limine.conf.new
   mv /boot/limine.conf.new /boot/limine.conf
@@ -211,9 +214,43 @@ Not verified:
 - That limine-snapper-sync keeps global options when it rewrites the file. If the colours disappear after a snapshot, it does not.
 - Which of two duplicate keys Limine uses, which is why step 3 removes the old ones.
 
-## Generated, not installed: emblem and issue files
+## Part 4: greeter emblem and text (`/etc/issue`)
 
-`emblem/` and `issue/` are rendered here and installed nowhere yet. Wiring them into Limine, the greeter or a lock screen is a later task; nothing in this file installs them, and `/etc/issue` stays as it is.
+`issue/issue-compact-whole-agetty.txt` is the whole emblem and the two `greeter` lines of `theme/lore.toml`. tuigreet shows it above the prompt with `--issue`, and agetty shows it on the text consoles (Ctrl+Alt+F2 and up).
+
+The file is indented to the middle of tuigreet's prompt box (80 columns, 76 inside border and padding). `--greet-align left` is required: tuigreet's own centring treats every row alone, and the triangle leans. If you ever pass `--width`, change `GREETER_COLUMNS` in `theme/render.py` to match. On a text console the art sits at the same indent. `--greeting` is not used: tuigreet refuses it together with `--issue`.
+
+1. Preview, without root. The file replaces `/etc/issue` only inside a temporary namespace. Close the terminal window if the greeter does not quit:
+
+   ```bash
+   unshare -rm sh -c 'mount --bind ~/dotfiles/system-arch/issue/issue-compact-whole-agetty.txt /etc/issue && tuigreet --time --mock --issue --greet-align left'
+   ```
+
+2. Back up, install and compare. The snapshot at the top of this file covers `/etc` too.
+
+   ```bash
+   sudo cp -p /etc/issue /etc/issue.bak
+   sudo install -m 644 ~/dotfiles/system-arch/issue/issue-compact-whole-agetty.txt /etc/issue
+   diff /etc/issue.bak /etc/issue
+   ```
+
+   The diff must show the stock line removed and the emblem added. On a later reinstall skip the first command, so that the backup stays the stock file.
+
+3. Add `--issue --greet-align left` to the greetd command, as in part 1, step 3 (back up `/etc/greetd/config.toml` first). It takes effect at the next greeter start: log out.
+
+Roll back: from another console (Ctrl+Alt+F2),
+
+```bash
+sudo cp -p /etc/issue.bak /etc/issue
+sudo cp /etc/greetd/config.toml.bak /etc/greetd/config.toml
+sudo systemctl restart greetd
+```
+
+Not verified: whether a package update brings its own `/etc/issue`. If pacman reports `/etc/issue.pacnew`, keep the installed file.
+
+## Generated, not installed: emblem and split issue files
+
+`emblem/` and the split files in `issue/` are rendered here and installed nowhere.
 
 | Files | What they are |
 |---|---|
@@ -221,8 +258,9 @@ Not verified:
 | `emblem/emblem-split-{engraved,solid}.svg`, and the same with `-two-tone` | the split emblem, resolution-free; two-tone draws the base in `fg` |
 | `emblem/emblem-split-{16,24,32}.svg` | solid, fitted to the pixel grid at that size |
 | `emblem/emblem-split-48.svg` | engraved with a 1 px stroke, fitted to the pixel grid |
-| `issue/issue-compact-{whole,split}.txt` | the ASCII art as drawn |
-| `issue/issue-compact-{whole,split}-agetty.txt` | the same art with every `\` written as `\\` |
+| `issue/issue-compact-split.txt` | the ASCII art as drawn |
+| `issue/issue-compact-split-agetty.txt` | the same art with every `\` written as `\\` |
+| `issue/issue-compact-whole.txt` | the installed file of part 4 before its backslashes are doubled |
 
 Open them with any SVG viewer, for example `xdg-open ~/dotfiles/system-arch/emblem/emblem-split-engraved.svg`.
 
@@ -236,8 +274,8 @@ Getty programs read a backslash plus the next character as an escape code, and b
   agetty --show-issue --issue-file ~/dotfiles/system-arch/issue/issue-compact-split-agetty.txt
   ```
 
-- **tuigreet** (0.11.2): `--issue` reads `/etc/issue`; the path is fixed. The greeter is started without `--issue` today, so it shows no issue file. The binary holds a fixed list of escapes it replaces (`\S`, `\l`, `\d`, `\U`, `\s`, `\v`, `\m`, `\o`), none of which the art contains. **Open question:** whether tuigreet turns `\\` into `\`. If it does not, it needs the raw file where agetty needs the `-agetty` one, and one `/etc/issue` cannot serve both. Not verified: the source was not read and no issue file was shown through it. Settle this in the greeter task before anything goes into `/etc/issue`.
+- **tuigreet** (0.11.2): `--issue` reads `/etc/issue`; the path is fixed. It turns `\\` into `\`, like agetty, so the `-agetty` file serves both programs. Settled by the Architect on 2026-12-27 by showing that file in place of `/etc/issue` inside a temporary mount namespace (the command is in part 4, step 1): the triangle had single backslashes.
 
 ## After a palette change
 
-Re-render (`python -B -m theme render`), then repeat the parts whose file changed. `tuigreet-theme.txt` only changes if the template does, since it names slots.
+Re-render (`python -B -m theme render`), then repeat the parts whose file changed. `tuigreet-theme.txt` only changes if the template does, since it names slots; the issue file only if its art or `theme/lore.toml` does.
