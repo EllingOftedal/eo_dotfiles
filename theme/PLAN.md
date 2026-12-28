@@ -1464,4 +1464,5 @@ After seeing phase 2 on screen, the Architect retired the complete triangle: the
 - `issue-split` is gone; `issue` now renders `issue-compact-split{,-agetty}.txt` with the greeter's lines. Both drawings are 10 columns wide, so the indent stays 33.
 - Lock screen: `emblem-split.png`, engraved. The stroke stays proportional (0.034 W): 15 px in the 512 px image, about 6 px at the displayed 220. The fixed 1 px belongs to the 48 px SVG only, so no scaling was needed.
 - Input field: the rendered colours are `surface` and `line`, as intended; no change.
-- hyprlock 0.9.8 loaded the configuration, rejected a wrong password with the fail text and unlocked with the right one (Architect's log) [V]. The wrapper's result (`status`, `LockedHint`) is still to be reported, and the niri callers wait for it.
+- hyprlock 0.9.8 loaded the configuration, rejected a wrong password with the fail text and unlocked with the right one (Architect's log) [V]. The wrapper returned 0 after 0.12 s with `LockedHint=yes`, in a niri session that sets `XDG_SESSION_ID` (Architect, 2026-12-28) [V].
+- The niri bind (`Super+Alt+L`) and both swayidle lock actions now run `~/.config/hypr/lock.sh`; swaylock stays installed as its fallback. swayidle reads its commands at the next login. Suspend is untested [U].
